@@ -33,6 +33,17 @@ func test_steer_is_symmetric(t: T) -> void:
 	t.eq(DriveModel.steer_angle(-1.0, 7.0), -DriveModel.steer_angle(1.0, 7.0), "symmetry")
 
 
-func test_handbrake_reduces_grip(t: T) -> void:
-	t.ok(DriveModel.lateral_grip(8.0, true) <= 0.3, "handbrake grip <= 0.3")
-	t.ok(DriveModel.lateral_grip(8.0, false) > DriveModel.lateral_grip(8.0, true), "grip higher without handbrake")
+func test_drift_builds_with_handbrake_at_speed_and_recovers_slowly(t: T) -> void:
+	var d := 0.0
+	for i in 12:
+		d = DriveModel.next_drift(d, 8.0, true, 1.0 / 60.0)
+	t.eq(d, 1.0, "drift saturates")
+	for i in 30:
+		d = DriveModel.next_drift(d, 8.0, false, 1.0 / 60.0)
+	t.ok(d > 0.5 and d < 1.0, "half a second after release drift is only partly gone: %f" % d)
+	t.eq(DriveModel.next_drift(0.0, 2.0, true, 1.0), 0.0, "no drift when slow")
+
+
+func test_drift_lowers_grip(t: T) -> void:
+	t.ok(DriveModel.lateral_grip_rate(1.0) < 0.2 * DriveModel.lateral_grip_rate(0.0), "sliding grip well below full grip")
+	t.ok(DriveModel.lateral_grip_rate(0.5) < DriveModel.lateral_grip_rate(0.0), "monotonic")

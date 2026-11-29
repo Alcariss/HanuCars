@@ -10,7 +10,6 @@ const WHEELBASE := 1.0
 const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
 const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
 const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
-const LATERAL_RATE := 12.0
 const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
@@ -19,6 +18,7 @@ var input_steer := 0.0
 var input_handbrake := false
 var heading := 0.0                 # yaw (rad) around +Y; forward = (sin h, 0, cos h)
 var locked := false
+var drift := 0.0                   # 0 = full grip, 1 = fully sliding
 var grounded := false
 var ground_normal := Vector3.UP
 
@@ -39,7 +39,7 @@ func _init() -> void:
 	add_child(shape)
 	var mat := PhysicsMaterial.new()
 	# Zero contact friction: the ground would otherwise eat every impulse (collisions, slides) within
-	# ~0.2 s. Traction comes from DriveModel.lateral_grip instead.
+	# ~0.2 s. Traction comes from DriveModel.lateral_grip_rate instead.
 	mat.friction = 0.0
 	mat.bounce = 0.2
 	physics_material_override = mat
@@ -122,6 +122,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		heading = atan2(f.x, f.z)
 		_bad_time = 0.0
 		_flip_sent = false
+		drift = 0.0
 		grounded = false
 		ground_normal = Vector3.UP
 		return
@@ -144,10 +145,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.apply_central_force(fwd * f * mass)
 		var right := fwd.cross(ground_normal).normalized()
 		var lat := v.dot(right)
-		var grip := DriveModel.lateral_grip(fwd_speed, input_handbrake)
-		state.linear_velocity -= right * lat * clampf(grip * LATERAL_RATE * step, 0.0, 1.0)
+		drift = DriveModel.next_drift(drift, fwd_speed, input_handbrake, step)
+		var grip := DriveModel.lateral_grip_rate(drift)
+		state.linear_velocity -= right * lat * clampf(grip * step, 0.0, 1.0)
 		var angle := DriveModel.steer_angle(input_steer, fwd_speed)
-		heading -= tan(angle) * fwd_speed / WHEELBASE * step
+		heading -= tan(angle) * fwd_speed / WHEELBASE * step * (1.0 + DriveModel.DRIFT_YAW_BOOST * drift)
 	# hard speed cap along the heading
 	var s := state.linear_velocity.dot(fwd)
 	if s > DriveModel.MAX_SPEED:
