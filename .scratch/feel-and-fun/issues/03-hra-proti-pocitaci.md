@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: závod se 4 auty počítače bez lidských hráčů dojede všech 4 přes všechny kontrolní body a vyhlásí konec závodu.
 - [ ] Test: auto počítače, které uvízne (rychlost téměř nulová po dobu delší než mez), se vrátí na trať a dojede.

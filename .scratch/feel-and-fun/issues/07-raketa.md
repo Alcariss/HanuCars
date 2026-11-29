@@ -4,7 +4,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** partial — shield criterion waits for ticket 05 (a skipped placeholder test exists, must become a real test)
 
 - [ ] Test: raketa vystřelená za autem, které jede před hráčem, ho zasáhne.
 - [ ] Test: bez cíle před hráčem raketa po dosahu zmizí a nikoho nezasáhne.

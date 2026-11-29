@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (sdílí model tření a přilnavosti)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: auto jedoucí rychlostí aspoň 10 m/s s ruční brzdou a plným zatočením má po 0,3 s měřitelnou boční složku rychlosti oproti směru jízdy. Test nejdřív selže na dnešním kódu.
 - [ ] Test: po uvolnění ruční brzdy boční rychlost klesá postupně a po 0,5 s je pořád větší než nula, ne okamžitě vynulovaná.
