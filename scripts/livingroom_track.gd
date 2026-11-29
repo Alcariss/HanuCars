@@ -5,6 +5,7 @@ extends Node3D
 const ROAD_WIDTH := 9.0
 
 var track: TrackRoot
+var floor_material: StandardMaterial3D
 
 
 static func waypoints() -> Array[Vector3]:
@@ -38,6 +39,7 @@ func _add_floor() -> void:
 	bm.size = shape.size
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.62, 0.45, 0.30)
+	floor_material = m
 	bm.material = m
 	mi.mesh = bm
 	body.add_child(mi)

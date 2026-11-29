@@ -27,6 +27,9 @@ func _ready() -> void:
 	get_viewport().disable_3d = true            # the window itself shows only the two sub-viewports
 	room = PlayroomTrack.new()
 	add_child(room)
+	var touch := TouchControls.new()
+	touch.layout = "race"
+	add_child(touch)
 	split_screen = SplitScreen.new()
 	add_child(split_screen)
 	for i in GRID_SIZE:

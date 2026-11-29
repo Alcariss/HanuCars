@@ -66,6 +66,9 @@ func confirm() -> void:
 
 
 func _ready() -> void:
+	var touch := TouchControls.new()
+	touch.layout = "menu"
+	add_child(touch)
 	player_count = Main.player_count
 	InputSetup.install(player_count)
 	set_anchors_preset(Control.PRESET_FULL_RECT)

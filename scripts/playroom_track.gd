@@ -38,6 +38,7 @@ func _ready() -> void:
 	_add_toys()
 	_add_balls()
 	_add_light()
+	PlayroomScenery.dress(self)
 
 
 func _add_balls() -> void:

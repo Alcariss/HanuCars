@@ -49,6 +49,8 @@ func _init() -> void:
 	_hint = _label(22, Control.PRESET_CENTER_BOTTOM)
 	_weapon = _label(32, Control.PRESET_BOTTOM_RIGHT)
 	_shield = _label(32, Control.PRESET_CENTER_TOP)
+	if DisplayServer.is_touchscreen_available():
+		_touch_layout()
 
 
 func bind(race: RaceController, player: int) -> void:
@@ -140,3 +142,16 @@ func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
 			l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 			l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	return l
+
+
+## On a phone the thumbs cover the bottom corners: place and weapon move under the lap/time row, the key hint goes.
+func _touch_layout() -> void:
+	_hint.visible = false
+	for l in [_place, _weapon]:
+		var label: Label = l
+		var right := label == _weapon
+		label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT if right else Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+		label.offset_top += 44.0
+		label.offset_bottom += 44.0
+		label.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+		label.grow_vertical = Control.GROW_DIRECTION_END
