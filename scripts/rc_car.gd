@@ -1,0 +1,174 @@
+class_name RcCar
+extends RigidBody3D
+## Arcade RC car: a non-rotating sphere provides the physics, the Duplo model follows it,
+## yaws with `heading` and tilts to the ground normal. Steering: input_steer > 0 turns right.
+
+signal flipped
+
+const RADIUS := 0.4
+const WHEELBASE := 1.0
+const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
+const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
+const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
+const LATERAL_RATE := 12.0
+
+var car_id := ""
+var input_throttle := 0.0
+var input_steer := 0.0
+var input_handbrake := false
+var heading := 0.0                 # yaw (rad) around +Y; forward = (sin h, 0, cos h)
+var locked := false
+var grounded := false
+var ground_normal := Vector3.UP
+
+var _visual: Node3D
+var _wheels := {}                  # node name -> {node, rest}
+var _spin := 0.0
+var _bad_time := 0.0
+var _flip_sent := false
+var _pending_reset := false
+var _reset_to := Transform3D.IDENTITY
+
+
+func _init() -> void:
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = RADIUS
+	shape.shape = sphere
+	add_child(shape)
+	var mat := PhysicsMaterial.new()
+	mat.friction = 0.6
+	mat.bounce = 0.1
+	physics_material_override = mat
+	mass = 1.0
+	gravity_scale = 2.0
+	linear_damp = 0.15
+	axis_lock_angular_x = true
+	axis_lock_angular_y = true
+	axis_lock_angular_z = true
+	contact_monitor = true
+	max_contacts_reported = 6
+	custom_integrator = false
+	can_sleep = false
+
+
+func setup(id: String) -> void:
+	car_id = id
+	var model := CarCatalog.instantiate(id)
+	if model == null:
+		push_error("RcCar.setup: cannot build car '%s': %s" % [id, CarCatalog.last_error])
+		return
+	_visual = Node3D.new()
+	_visual.top_level = true
+	_visual.add_child(model)
+	add_child(_visual)
+	for w in CarCatalog.WHEEL_NAMES:
+		for part in ["_tyre", "_hub"]:
+			var node_name: String = w + part
+			var n := model.find_child(node_name, true, false) as Node3D
+			_wheels[node_name] = {"node": n, "rest": n.transform.basis}
+
+
+func set_input(throttle: float, steer: float, handbrake: bool) -> void:
+	input_throttle = clampf(throttle, -1.0, 1.0)
+	input_steer = clampf(steer, -1.0, 1.0)
+	input_handbrake = handbrake
+
+
+func lock() -> void:
+	locked = true
+
+
+func unlock() -> void:
+	locked = false
+
+
+func forward() -> Vector3:
+	return Vector3(sin(heading), 0.0, cos(heading))
+
+
+func speed() -> float:
+	return linear_velocity.dot(forward())
+
+
+func is_upright() -> bool:
+	return not grounded or ground_normal.y > FLIP_NORMAL_Y
+
+
+func reset_to(t: Transform3D) -> void:
+	_reset_to = t
+	_pending_reset = true
+
+
+func wheel_basis(node_name: String) -> Basis:
+	return (_wheels[node_name]["node"] as Node3D).transform.basis
+
+
+func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	if _pending_reset:
+		_pending_reset = false
+		state.transform = Transform3D(Basis.IDENTITY, _reset_to.origin)
+		state.linear_velocity = Vector3.ZERO
+		state.angular_velocity = Vector3.ZERO
+		var f := _reset_to.basis.z
+		heading = atan2(f.x, f.z)
+		_bad_time = 0.0
+		_flip_sent = false
+		grounded = false
+		ground_normal = Vector3.UP
+		return
+	var step := state.step
+	# ground normal from sphere contacts
+	var n := Vector3.ZERO
+	for i in state.get_contact_count():
+		n += state.get_contact_local_normal(i)
+	grounded = n.length() > 0.001
+	ground_normal = n.normalized() if grounded else Vector3.UP
+	var fwd := forward()
+	if grounded:
+		fwd = (fwd - ground_normal * fwd.dot(ground_normal)).normalized()
+	var v := state.linear_velocity
+	var fwd_speed := v.dot(fwd)
+	if grounded and not locked:
+		var f := DriveModel.engine_force(input_throttle, fwd_speed)
+		state.apply_central_force(fwd * f * mass)
+		var right := fwd.cross(ground_normal).normalized()
+		var lat := v.dot(right)
+		var grip := DriveModel.lateral_grip(fwd_speed, input_handbrake)
+		state.linear_velocity -= right * lat * clampf(grip * LATERAL_RATE * step, 0.0, 1.0)
+		var angle := DriveModel.steer_angle(input_steer, fwd_speed)
+		heading -= tan(angle) * fwd_speed / WHEELBASE * step
+	# hard speed cap along the heading
+	var s := state.linear_velocity.dot(fwd)
+	if s > DriveModel.MAX_SPEED:
+		state.linear_velocity -= fwd * (s - DriveModel.MAX_SPEED)
+	# flip detection
+	if grounded and ground_normal.y <= FLIP_NORMAL_Y:
+		_bad_time += step
+		if _bad_time >= FLIP_TIME and not _flip_sent:
+			_flip_sent = true
+			flipped.emit()
+	else:
+		_bad_time = 0.0
+		if grounded:
+			_flip_sent = false
+
+
+func _process(delta: float) -> void:
+	if _visual == null:
+		return
+	var up := ground_normal if grounded else Vector3.UP
+	var fwd := forward()
+	var target := Basis.looking_at(-fwd, up)
+	var cur := _visual.global_transform.basis.get_rotation_quaternion()
+	var q := cur.slerp(target.get_rotation_quaternion(), clampf(delta * 12.0, 0.0, 1.0))
+	_visual.global_transform = Transform3D(Basis(q), global_position - up * RADIUS)
+	_spin += speed() * delta / WHEEL_VISUAL_RADIUS
+	var steer := -DriveModel.steer_angle(input_steer, speed())
+	for node_name in _wheels:
+		var entry: Dictionary = _wheels[node_name]
+		var is_front: bool = node_name.begins_with("wheel_F")
+		var b := Basis(Vector3.RIGHT, _spin)
+		if is_front:
+			b = Basis(Vector3.UP, steer) * b
+		(entry["node"] as Node3D).transform.basis = b * (entry["rest"] as Basis)
