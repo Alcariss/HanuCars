@@ -82,6 +82,13 @@ func place_of(player: int) -> int:
 	return Standings.rank(progress, _finish_place).find(player) + 1
 
 
+## Tells every car how far back it is (0 = leading, 1 = last) for the weapon boxes.
+func _update_place_fractions() -> void:
+	var last := maxf(players.size() - 1.0, 1.0)
+	for i in players.size():
+		players[i].place_fraction = (place_of(i) - 1) / last
+
+
 func lap_of(player: int) -> int:
 	return _trackers[player].current_lap
 
@@ -102,6 +109,7 @@ func _physics_process(delta: float) -> void:
 			race_started.emit()
 		return
 	_race_time += delta
+	_update_place_fractions()
 	for i in players.size():
 		if _finished[i]:
 			continue
@@ -114,7 +122,7 @@ func _drive_ai(i: int, delta: float) -> void:
 	if not _drivers.has(i):
 		return
 	var driver: AiDriver = _drivers[i]
-	driver.drive(players[i], track.waypoints, _last_cp[i] + 1, delta)
+	driver.drive(players[i], track.waypoints, _last_cp[i] + 1, delta, players)
 	if driver.stuck_time >= stuck_seconds:
 		driver.clear_stuck()
 		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))

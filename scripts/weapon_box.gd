@@ -10,11 +10,49 @@ var _respawn_left := 0.0
 var _visual: MeshInstance3D
 
 
-## Picks the weapon a box hands out: uniform over the pool. Later tickets add weapons here
-## (and ticket 08 weights the choice by race position).
-static func roll_weapon() -> Weapon:
-	var pool: Array[Weapon] = [TurboWeapon.new(), RocketWeapon.new(), ShieldWeapon.new()]
-	return pool.pick_random()
+## The weapon pool as data: id -> constructor and drop weight for the leader / for the last car
+## (weights are interpolated by place_fraction). A new weapon is one row here.
+static func pool() -> Dictionary:
+	return {
+		"turbo": {"make": TurboWeapon, "leader": 3.0, "last": 2.0},
+		"rocket": {"make": RocketWeapon, "leader": 1.0, "last": 4.0},
+		"shield": {"make": ShieldWeapon, "leader": 3.0, "last": 1.0},
+	}
+
+
+## id -> drop weight for a car at `place_fraction` (0 = leading, 1 = last).
+static func weights_for(place_fraction: float) -> Dictionary:
+	var f := clampf(place_fraction, 0.0, 1.0)
+	var w := {}
+	var p := pool()
+	for id in p:
+		w[id] = lerpf(p[id]["leader"], p[id]["last"], f)
+	return w
+
+
+## Weapon id for a dice value in [0, 1).
+static func pick_id(place_fraction: float, dice: float) -> String:
+	var w := weights_for(place_fraction)
+	var total := 0.0
+	for id in w:
+		total += w[id]
+	var at := dice * total
+	var last := ""
+	for id in w:
+		last = id
+		at -= w[id]
+		if at < 0.0:
+			return id
+	return last
+
+
+static func make_weapon(id: String) -> Weapon:
+	return pool()[id]["make"].new()
+
+
+## Picks the weapon a box hands out; cars further back get the stronger weapons more often.
+static func roll_weapon(place_fraction: float = 0.5) -> Weapon:
+	return make_weapon(pick_id(place_fraction, randf()))
 
 
 ## Adds one box per spot in the track data.
@@ -60,7 +98,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if not _active or not (body is RcCar):
 		return
-	var weapon: Weapon = roll_weapon()
+	var weapon: Weapon = roll_weapon((body as RcCar).place_fraction)
 	if (body as RcCar).give_weapon(weapon):
 		_respawn_left = respawn_seconds
 		_set_active(false)

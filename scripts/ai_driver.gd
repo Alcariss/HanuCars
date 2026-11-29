@@ -23,9 +23,13 @@ static func command(position: Vector3, heading: float, waypoints: Array[Vector3]
 	return Vector2(THROTTLE, clampf(-diff * STEER_GAIN, -1.0, 1.0))
 
 
-func drive(car: RcCar, waypoints: Array[Vector3], next: int, delta: float) -> void:
+func drive(car: RcCar, waypoints: Array[Vector3], next: int, delta: float, others: Array[RcCar] = []) -> void:
 	var c := command(car.global_position, car.heading, waypoints, next)
 	car.set_input(c.x, c.y, false)
+	if car.held_weapon != null:
+		var s := AiWeaponRules.situation(car, others, absf(c.y) < AiWeaponRules.STRAIGHT_STEER)
+		if AiWeaponRules.wants_to_use(car.held_weapon.id, s):
+			car.use_weapon()
 	stuck_time = stuck_time + delta if car.speed() < STUCK_SPEED else 0.0
 
 

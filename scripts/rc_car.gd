@@ -27,6 +27,7 @@ var drift := 0.0                   # 0 = full grip, 1 = fully sliding
 var grounded := false
 var ground_normal := Vector3.UP
 var held_weapon: Weapon = null     # at most one
+var place_fraction := 0.5          # 0 = leading, 1 = last; kept up to date by the RaceController (weapon boxes read it)
 var _boost_left := 0.0
 var _shield_left := 0.0
 var _shield_up := false            # last state announced through shield_changed
