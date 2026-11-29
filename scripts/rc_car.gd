@@ -28,6 +28,7 @@ var grounded := false
 var ground_normal := Vector3.UP
 var held_weapon: Weapon = null     # at most one
 var place_fraction := 0.5          # 0 = leading, 1 = last; kept up to date by the RaceController (weapon boxes read it)
+var _base_mass := 1.0              # the car's own weight class (CarCatalog), restored when a shield ends
 var _boost_left := 0.0
 var _shield_left := 0.0
 var _shield_up := false            # last state announced through shield_changed
@@ -69,7 +70,8 @@ func _init() -> void:
 
 func setup(id: String) -> void:
 	car_id = id
-	mass = CarCatalog.mass_of(id)
+	_base_mass = CarCatalog.mass_of(id)
+	mass = _base_mass
 	var model := CarCatalog.instantiate(id)
 	if model == null:
 		push_error("RcCar.setup: cannot build car '%s': %s" % [id, CarCatalog.last_error])
@@ -143,7 +145,7 @@ func activate_shield(seconds: float) -> void:
 
 func _set_shield(seconds: float) -> void:
 	_shield_left = seconds
-	mass = SHIELD_MASS_FACTOR if seconds > 0.0 else 1.0
+	mass = SHIELD_MASS_FACTOR if seconds > 0.0 else _base_mass
 	if _shield_up != is_shielded():
 		_shield_up = is_shielded()
 		shield_changed.emit(_shield_up)

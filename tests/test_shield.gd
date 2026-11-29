@@ -131,3 +131,20 @@ func test_boxes_can_hand_out_a_shield(t: T) -> void:
 		ids[WeaponBox.roll_weapon().id] = true
 	t.ok(ids.has("shield"), "shield is in the pool")
 	t.ok(ids.has("turbo"), "turbo still is")
+
+
+func test_a_car_keeps_its_weight_class_after_the_shield_ends_or_pops(t: T) -> void:
+	var w := _world(t)
+	var car: RcCar = w["cars"][0]
+	car.setup("car4")
+	var base := car.mass
+	t.ok(base > 1.1, "control: car4 is heavier than the default 1.0: %f" % base)
+	car.activate_shield(0.3)
+	t.ok(car.mass > base * 2.0, "control: the shield makes it heavier: %f" % car.mass)
+	await _frames(t, int(Engine.physics_ticks_per_second * 0.6))
+	t.ok(not car.is_shielded(), "shield expired")
+	t.near(car.mass, base, 0.0001, "mass back to the car's own after expiry")
+	car.activate_shield(5.0)
+	car.apply_hit(HIT)
+	t.near(car.mass, base, 0.0001, "mass back to the car's own after the shield popped")
+	await _cleanup(t, w)
