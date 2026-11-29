@@ -219,10 +219,37 @@ static func checkpoint_count(root: TrackRoot) -> int:
 	return root.checkpoint_count
 
 
-static func nearest_checkpoint_transform(root: TrackRoot, index: int) -> Transform3D:
+## Where a car is put back for checkpoint `index`. Shortcut checkpoints share their index with a main-road
+## one; `near` (where the car was) picks the road it was on, so a shortcut car is not sent round the detour.
+static func nearest_checkpoint_transform(root: TrackRoot, index: int, near: Vector3 = Vector3.INF) -> Transform3D:
+	var spot := _branch_checkpoint(root, index)
+	if not spot.is_empty() and near != Vector3.INF and _road_distance(root.branch_segments, near) < _road_distance(root.segments, near):
+		var pts: Array = spot["points"]
+		var i: int = spot["at"]
+		var dir := ((pts[i + 1] as Vector3) - (pts[i - 1] as Vector3)).normalized()
+		return Transform3D(Basis.looking_at(-dir, Vector3.UP), (pts[i] as Vector3) + Vector3.UP * 1.0)
 	var seg: Array = root.segments[index % root.segments.size()]
 	var dir: Vector3 = ((seg[1] as Vector3) - (seg[0] as Vector3)).normalized()
 	return Transform3D(Basis.looking_at(-dir, Vector3.UP), (seg[0] as Vector3) + Vector3.UP * 1.0)
+
+
+## {points, at}: the shortcut centre line and the index in it where checkpoint `index` sits; empty if none.
+static func _branch_checkpoint(root: TrackRoot, index: int) -> Dictionary:
+	for b in root.branches:
+		var k := index - int(b["from"]) - 1
+		if k >= 0 and k < (b["cp_at"] as Array).size():
+			return {"points": b["points"], "at": int((b["cp_at"] as Array)[k])}
+	return {}
+
+
+static func _road_distance(segs: Array, p: Vector3) -> float:
+	var flat := Vector3(p.x, 0.0, p.z)
+	var best := INF
+	for seg in segs:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		best = minf(best, flat.distance_to(Geometry3D.get_closest_point_to_segment(flat, Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z))))
+	return best
 
 
 static func start_transforms(root: TrackRoot, count: int) -> Array[Transform3D]:

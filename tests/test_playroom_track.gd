@@ -242,3 +242,36 @@ func test_all_computer_cars_finish_a_lap_on_the_playroom_track(t: T) -> void:
 	t.ok(_over, "race_over after %d frames; finished=%s recovered=%s" % [guard, str(_finished), str(_recovered)])
 	t.eq(_finished.size(), 6, "all six computer cars finished: %s" % str(_finished))
 	await _end(t, room)
+
+
+func test_recovery_on_the_shortcut_respawns_on_the_shortcut(t: T) -> void:
+	Engine.time_scale = 6.0
+	_recovered.clear()
+	var room := PlayroomTrack.new()
+	t.tree.root.add_child(room)
+	var track := room.track
+	var car := RcCar.new()
+	room.add_child(car)
+	car.setup("car9")
+	var race := RaceController.new()
+	race.track = track
+	race.countdown_seconds = 0.4
+	race.offtrack_seconds = 0.5
+	room.add_child(race)
+	race.car_recovered.connect(func(p, why): _recovered.append([p, why]))
+	race.start([car] as Array[RcCar])
+	await t.tree.create_timer(0.6).timeout
+	var branch: Dictionary = track.branches[0]
+	var on_branch: Vector3 = (branch["points"] as Array)[(branch["cp_at"] as Array)[0]]
+	var main_cp: Vector3 = (track.segments[int(branch["from"]) + 1] as Array)[0]
+	t.ok(on_branch.distance_to(main_cp) > 15.0, "control: the main-road checkpoint is far from the shortcut: %f m" % on_branch.distance_to(main_cp))
+	for i in range(1, int(branch["from"]) + 2):
+		track.checkpoint_passed.emit(i, car)           # in order up to the first shortcut checkpoint
+	car.global_position = Vector3(on_branch.x, -10.0, on_branch.z)     # fell off the shortcut
+	await t.tree.create_timer(1.0).timeout
+	t.ok(_recovered.any(func(r): return r[1] == "offtrack"), "recovered: %s" % str(_recovered))
+	var here := Vector2(car.global_position.x, car.global_position.z)
+	t.ok(here.distance_to(Vector2(on_branch.x, on_branch.z)) < 6.0, "put back on the shortcut, not the main road: %s" % str(car.global_position))
+	Engine.time_scale = 1.0
+	room.queue_free()
+	await t.tree.process_frame

@@ -145,7 +145,7 @@ func _drive_ai(i: int, delta: float) -> void:
 	driver.drive(players[i], route["points"], route["cp_index"][_last_cp[i]] + 1, delta, players)
 	if driver.stuck_time >= stuck_seconds:
 		driver.clear_stuck()
-		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
+		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i], players[i].global_position))
 		car_recovered.emit(i, "stuck")
 
 
@@ -154,7 +154,7 @@ func _watch_offtrack(i: int, delta: float) -> void:
 		_offtrack[i] += delta
 		if _offtrack[i] >= offtrack_seconds:
 			_offtrack[i] = 0.0
-			players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
+			players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i], players[i].global_position))
 			car_recovered.emit(i, "offtrack")
 	else:
 		_offtrack[i] = 0.0
