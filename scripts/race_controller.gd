@@ -19,12 +19,17 @@ var countdown_seconds := 3.0
 var offtrack_seconds := 3.0
 var flip_recover_seconds := 2.0
 var players: Array[RcCar] = []
+var ai_players: Array[int] = []       # indices into `players` driven by the computer
+var stuck_seconds := 2.0              # a computer car that barely moves this long is put back on the road
+
+var _drivers := {}                    # player index -> AiDriver
 
 var _trackers: Array[LapTracker] = []
 var _last_cp: Array[int] = []
 var _offtrack: Array[float] = []
 var _flip_left: Array[float] = []
 var _finished: Array[bool] = []
+var _finish_place: Array[int] = []
 var _finish_count := 0
 var _active := false
 var _running := false
@@ -40,11 +45,15 @@ func start(cars: Array[RcCar]) -> void:
 	_offtrack.clear()
 	_flip_left.clear()
 	_finished.clear()
+	_finish_place.clear()
 	_finish_count = 0
 	_running = false
 	_clock = 0.0
 	_race_time = 0.0
 	_last_tick = -1
+	_drivers.clear()
+	for i in ai_players:
+		_drivers[i] = AiDriver.new()
 	var grid := TrackBuilder.start_transforms(track, cars.size())
 	if not track.checkpoint_passed.is_connected(_on_checkpoint):
 		track.checkpoint_passed.connect(_on_checkpoint)
@@ -54,6 +63,7 @@ func start(cars: Array[RcCar]) -> void:
 		_offtrack.append(0.0)
 		_flip_left.append(-1.0)
 		_finished.append(false)
+		_finish_place.append(0)
 		cars[i].reset_to(grid[i])
 		cars[i].lock()
 		cars[i].flipped.connect(_on_flipped.bind(i))
@@ -62,6 +72,14 @@ func start(cars: Array[RcCar]) -> void:
 
 func race_time() -> float:
 	return _race_time
+
+
+## Live race position of a player, 1 = leading.
+func place_of(player: int) -> int:
+	var progress: Array[float] = []
+	for i in players.size():
+		progress.append(Standings.progress(track, _trackers[i].checkpoints_passed(), players[i].global_position))
+	return Standings.rank(progress, _finish_place).find(player) + 1
 
 
 func lap_of(player: int) -> int:
@@ -87,8 +105,20 @@ func _physics_process(delta: float) -> void:
 	for i in players.size():
 		if _finished[i]:
 			continue
+		_drive_ai(i, delta)
 		_watch_offtrack(i, delta)
 		_watch_flip(i, delta)
+
+
+func _drive_ai(i: int, delta: float) -> void:
+	if not _drivers.has(i):
+		return
+	var driver: AiDriver = _drivers[i]
+	driver.drive(players[i], track.waypoints, _last_cp[i] + 1, delta)
+	if driver.stuck_time >= stuck_seconds:
+		driver.clear_stuck()
+		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
+		car_recovered.emit(i, "stuck")
 
 
 func _watch_offtrack(i: int, delta: float) -> void:
@@ -144,6 +174,7 @@ func _on_checkpoint(index: int, body: Node3D) -> void:
 	if tracker.finished:
 		_finished[i] = true
 		_finish_count += 1
+		_finish_place[i] = _finish_count
 		players[i].lock()
 		player_finished.emit(i, _finish_count, _race_time)
 		if _finish_count == players.size():

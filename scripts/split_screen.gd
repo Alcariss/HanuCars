@@ -12,10 +12,13 @@ func _init() -> void:
 	resized.connect(_apply_layout)
 
 
-## Left half takes the extra pixel of an odd width. Never returns an empty left rectangle.
-static func layout(window_size: Vector2i) -> Array[Rect2]:
+## One player gets the whole window. Two players: the left half takes the extra pixel of an odd
+## width. Never returns an empty left rectangle.
+static func layout(window_size: Vector2i, players := 2) -> Array[Rect2]:
 	var w := maxi(window_size.x, 1)
 	var h := maxi(window_size.y, 1)
+	if players == 1:
+		return [Rect2(0, 0, w, h)]
 	var left := maxi(ceili(w / 2.0), 1)
 	return [Rect2(0, 0, left, h), Rect2(left, 0, w - left, h)]
 
@@ -56,7 +59,7 @@ func camera(index: int) -> ChaseCamera:
 
 
 func _apply_layout() -> void:
-	var rects := layout(Vector2i(size))
+	var rects := layout(Vector2i(size), viewport_count())
 	for i in _containers.size():
 		var c := _containers[i]
 		if c == null:

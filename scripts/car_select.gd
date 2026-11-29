@@ -1,17 +1,22 @@
 class_name CarSelect
 extends Control
-## Two-player car selection. P1 and P2 steer-left/right choose, handbrake (P1) or Enter (P2) confirms.
-## Both players may pick the same car.
+## Car selection for one or two human players (throttle/brake keys switch between the two modes;
+## computer cars fill the rest of the grid). P1 and P2 steer-left/right choose, handbrake (P1) or
+## Enter (P2) confirms. Both players may pick the same car.
 
 signal confirmed(p1_id: String, p2_id: String)
 
 var auto_start := true            # switch to the race scene on confirm
 const MOVES := {"p1_left": [0, -1], "p1_right": [0, 1], "p2_left": [1, -1], "p2_right": [1, 1]}
 
+var player_count := 1             # human players: 1 or 2
+
 var _index := [0, 1]
 var _held := {}                   # action -> pressed, so a held stick moves only once
 var _labels: Array[Label] = []
 var _previews: Array[Node3D] = []
+var _boxes: Array[Control] = []
+var _hint: Label
 
 
 func selection_for(player: int) -> String:
@@ -24,7 +29,19 @@ func move(player: int, step: int) -> void:
 	_refresh_view(player)
 
 
+func set_player_count(n: int) -> void:
+	if n < 1 or n > 2:
+		return
+	player_count = n
+	_refresh_mode()
+
+
+func toggle_player_count() -> void:
+	set_player_count(3 - player_count)
+
+
 func confirm() -> void:
+	Main.player_count = player_count
 	Main.selected_ids = [selection_for(0), selection_for(1)]
 	confirmed.emit(selection_for(0), selection_for(1))
 	if auto_start and is_inside_tree():
@@ -33,6 +50,7 @@ func confirm() -> void:
 
 func _ready() -> void:
 	InputSetup.install()
+	player_count = Main.player_count
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -41,6 +59,7 @@ func _ready() -> void:
 		var box := VBoxContainer.new()
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(box)
+		_boxes.append(box)
 		var title := Label.new()
 		title.text = "PLAYER %d" % (p + 1)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -68,11 +87,18 @@ func _ready() -> void:
 		_labels.append(name_label)
 		box.add_child(name_label)
 		_refresh_view(p)
-	var hint := Label.new()
-	hint.text = "P1: A / D to choose, Space to start    P2: ← / → to choose, Enter to start"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
-	add_child(hint)
+	_hint = Label.new()
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	add_child(_hint)
+	_refresh_mode()
+
+
+func _refresh_mode() -> void:
+	if _hint == null:
+		return
+	_boxes[1].visible = player_count == 2
+	_hint.text = "%d PLAYER%s (W / S or Up / Down to switch)    P1: A / D to choose, Space to start    P2: ← / → to choose, Enter to start" % [player_count, "" if player_count == 1 else "S"]
 
 
 func _refresh_view(player: int) -> void:
@@ -105,5 +131,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_held[a] = pressed
 			if pressed and not was:
 				move(MOVES[a][0], MOVES[a][1])
+	if event.is_action_pressed("p1_throttle") or event.is_action_pressed("p1_brake") \
+			or event.is_action_pressed("p2_throttle") or event.is_action_pressed("p2_brake"):
+		toggle_player_count()
 	if event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset"):
 		confirm()

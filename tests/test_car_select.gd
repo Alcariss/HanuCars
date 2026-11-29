@@ -89,3 +89,21 @@ func test_gamepad_stick_held_moves_once(t: T) -> void:
 	cs._unhandled_input(push)
 	t.eq(cs.selection_for(1), CarCatalog.IDS[3], "a second push after releasing moves again")
 	cs.free()
+
+
+func test_menu_offers_one_or_two_players(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.auto_start = false
+	cs.set_player_count(1)
+	cs.confirm()
+	t.eq(Main.player_count, 1, "one player chosen")
+	cs.set_player_count(2)
+	cs.confirm()
+	t.eq(Main.player_count, 2, "two players chosen")
+	cs.set_player_count(7)
+	t.eq(cs.player_count, 2, "out-of-range counts are ignored")
+	cs.toggle_player_count()
+	t.eq(cs.player_count, 1, "toggle switches 2 -> 1")
+	cs.toggle_player_count()
+	t.eq(cs.player_count, 2, "toggle switches 1 -> 2")
+	cs.free()

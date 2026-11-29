@@ -38,3 +38,23 @@ func test_add_player_creates_one_viewport_per_player(t: T) -> void:
 	ss.queue_free()
 	car.queue_free()
 	await t.tree.process_frame
+
+
+func test_single_player_layout_fills_the_window(t: T) -> void:
+	var r := SplitScreen.layout(Vector2i(1281, 720), 1)
+	t.eq(r[0], Rect2(0, 0, 1281, 720), "one viewport takes the whole window")
+
+
+func test_single_viewport_is_resized_to_the_whole_split_screen(t: T) -> void:
+	var ss := SplitScreen.new()
+	t.tree.root.add_child(ss)
+	ss.size = Vector2(800, 600)
+	var car := RcCar.new()
+	t.tree.root.add_child(car)
+	ss.add_player(0, car)
+	var container := ss.viewport_of(0).get_parent() as Control
+	t.eq(container.size, Vector2(800, 600), "container covers the screen")
+	t.eq(container.position, Vector2.ZERO, "from the top-left corner")
+	ss.queue_free()
+	car.queue_free()
+	await t.tree.process_frame
