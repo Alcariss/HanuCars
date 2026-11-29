@@ -1,0 +1,143 @@
+class_name RaceController
+extends Node
+## Runs one race: grid placement, countdown, checkpoint/lap bookkeeping, finishing order,
+## and recovery of cars that leave the road or flip. Set `track` (and optionally `laps`) before start().
+
+signal countdown_tick(n: int)
+signal race_started
+signal lap_completed(player: int, time: float)
+signal player_finished(player: int, place: int, total: float)
+signal race_over
+signal car_recovered(player: int, reason: String)
+
+const KILL_Y := -5.0
+const OFFTRACK_MARGIN := 3.0     # metres beyond the road edge that count as "off the road"
+
+var track: TrackRoot
+var laps := GameConfig.LAPS
+var countdown_seconds := 3.0
+var offtrack_seconds := 3.0
+var flip_recover_seconds := 2.0
+var players: Array[RcCar] = []
+
+var _trackers: Array[LapTracker] = []
+var _last_cp: Array[int] = []
+var _offtrack: Array[float] = []
+var _flip_left: Array[float] = []
+var _finished: Array[bool] = []
+var _finish_count := 0
+var _active := false
+var _running := false
+var _clock := 0.0
+var _race_time := 0.0
+var _last_tick := -1
+
+
+func start(cars: Array[RcCar]) -> void:
+	players = cars
+	_trackers.clear()
+	_last_cp.clear()
+	_offtrack.clear()
+	_flip_left.clear()
+	_finished.clear()
+	_finish_count = 0
+	_running = false
+	_clock = 0.0
+	_race_time = 0.0
+	_last_tick = -1
+	var grid := TrackBuilder.start_transforms(track, cars.size())
+	if not track.checkpoint_passed.is_connected(_on_checkpoint):
+		track.checkpoint_passed.connect(_on_checkpoint)
+	for i in cars.size():
+		_trackers.append(LapTracker.new(TrackBuilder.checkpoint_count(track), laps))
+		_last_cp.append(0)
+		_offtrack.append(0.0)
+		_flip_left.append(-1.0)
+		_finished.append(false)
+		cars[i].reset_to(grid[i])
+		cars[i].lock()
+		cars[i].flipped.connect(_on_flipped.bind(i))
+	_active = true
+
+
+func _physics_process(delta: float) -> void:
+	if not _active:
+		return
+	_clock += delta
+	if not _running:
+		var remaining := ceili(countdown_seconds - _clock)
+		if remaining != _last_tick and remaining > 0:
+			_last_tick = remaining
+			countdown_tick.emit(remaining)
+		if _clock >= countdown_seconds:
+			_running = true
+			for c in players:
+				c.unlock()
+			race_started.emit()
+		return
+	_race_time += delta
+	for i in players.size():
+		if _finished[i]:
+			continue
+		_watch_offtrack(i, delta)
+		_watch_flip(i, delta)
+
+
+func _watch_offtrack(i: int, delta: float) -> void:
+	if _is_off_road(players[i].global_position):
+		_offtrack[i] += delta
+		if _offtrack[i] >= offtrack_seconds:
+			_offtrack[i] = 0.0
+			players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
+			car_recovered.emit(i, "offtrack")
+	else:
+		_offtrack[i] = 0.0
+
+
+func _watch_flip(i: int, delta: float) -> void:
+	if _flip_left[i] < 0.0:
+		return
+	_flip_left[i] -= delta
+	if _flip_left[i] <= 0.0:
+		_flip_left[i] = -1.0
+		var car := players[i]
+		car.reset_to(Transform3D(Basis(Vector3.UP, car.heading), car.global_position + Vector3.UP * 1.0))
+		car_recovered.emit(i, "flipped")
+
+
+func _is_off_road(p: Vector3) -> bool:
+	if p.y < KILL_Y:
+		return true
+	var flat := Vector3(p.x, 0.0, p.z)
+	var best := INF
+	for seg in track.segments:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var q := Geometry3D.get_closest_point_to_segment(flat, Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z))
+		best = minf(best, flat.distance_to(q))
+	return best > track.width * 0.5 + OFFTRACK_MARGIN
+
+
+func _on_flipped(i: int) -> void:
+	if _running and not _finished[i] and _flip_left[i] < 0.0:
+		_flip_left[i] = flip_recover_seconds
+
+
+func _on_checkpoint(index: int, body: Node3D) -> void:
+	var i := players.find(body)
+	if i < 0 or not _running or _finished[i]:
+		return
+	var tracker := _trackers[i]
+	var laps_before := tracker.lap_times.size()
+	tracker.pass_checkpoint(index, _race_time)
+	_last_cp[i] = index
+	if tracker.lap_times.size() > laps_before:
+		lap_completed.emit(i, tracker.lap_times.back())
+	if tracker.finished:
+		_finished[i] = true
+		_finish_count += 1
+		players[i].lock()
+		player_finished.emit(i, _finish_count, _race_time)
+		if _finish_count == players.size():
+			_active = false
+			race_over.emit()
