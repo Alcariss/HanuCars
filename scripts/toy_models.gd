@@ -106,3 +106,19 @@ static func bomb() -> Node3D:
 	burst.spread = 60.0
 	root.add_child(burst)
 	return root
+
+
+## Fire left behind a boosting car: particles stay where they were emitted, so a moving car draws a line.
+static func fire_trail() -> CPUParticles3D:
+	var p := _sparks("BoostFire", Color(1.0, 0.6, 0.1), Vector3(0, 0.3, 0), 90, 1.0, 0.4, 0.2)
+	p.spread = 25.0
+	p.emitting = false
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.95, 0.5, 1.0))
+	g.set_color(1, Color(0.9, 0.1, 0.0, 0.0))
+	g.add_point(0.35, Color(1.0, 0.5, 0.05, 0.9))
+	p.color_ramp = g
+	(p.mesh as SphereMesh).material = _mat(Color(1, 1, 1), true)
+	((p.mesh as SphereMesh).material as StandardMaterial3D).vertex_color_use_as_albedo = true
+	((p.mesh as SphereMesh).material as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return p

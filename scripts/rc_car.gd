@@ -13,7 +13,8 @@ const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
 const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
 const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
 const KNOCK_SPEED := 9.0           # m/s added by an explosion, away from it
-const KNOCK_LIFT := 9.0            # m/s added upwards
+const KNOCK_LIFT := 10.0           # m/s added upwards
+const BRICKS_PER_BLAST := 2         # bricks a landed bomb / rocket shoots off
 const SHIELD_MASS_FACTOR := 8.0    # a shielded car is this much heavier: rammers bounce off, it barely moves
 const LOCKED_BRAKE_RATE := 6.0     # 1/s: a locked car (finished, or on the grid) sheds its horizontal speed this fast
 const BUBBLE_RADIUS := 1.1        # visible shield sphere around the car
@@ -41,7 +42,9 @@ var _boost_speed := 1.0
 var _boost_accel := 1.0
 
 var _visual: Node3D
+var _bricks: Array[MeshInstance3D] = []   # bricks that can still be shot off (the core stays)
 var _bubble: MeshInstance3D
+var _boost_fire: CPUParticles3D
 var _lean := Vector2.ZERO          # smoothed (roll, pitch) of the body, radians
 var _prev_vel := Vector3.ZERO
 var _wheels := {}                  # node name -> {node, rest}
@@ -59,6 +62,8 @@ func _init() -> void:
 	shape.shape = sphere
 	add_child(shape)
 	_make_bubble()
+	_boost_fire = ToyModels.fire_trail()
+	add_child(_boost_fire)
 	var mat := PhysicsMaterial.new()
 	# Zero contact friction: the ground would otherwise eat every impulse (collisions, slides) within
 	# ~0.2 s. Traction comes from DriveModel.lateral_grip_rate instead.
@@ -106,11 +111,61 @@ func setup(id: String) -> void:
 	_visual.top_level = true
 	_visual.add_child(model)
 	add_child(_visual)
+	_collect_bricks(model)
 	for w in CarCatalog.WHEEL_NAMES:
 		for part in ["_tyre", "_hub"]:
 			var node_name: String = w + part
 			var n := model.find_child(node_name, true, false) as Node3D
 			_wheels[node_name] = {"node": n, "rest": n.transform.basis}
+
+
+func _collect_bricks(model: Node3D) -> void:
+	_bricks.clear()
+	var core: MeshInstance3D = null
+	var core_vol := -1.0
+	for c in model.get_children():
+		if c is MeshInstance3D and c.name.begins_with("brick_"):
+			_bricks.append(c)
+			var sz: Vector3 = (c as MeshInstance3D).mesh.get_aabb().size
+			if sz.x * sz.y * sz.z > core_vol:
+				core_vol = sz.x * sz.y * sz.z
+				core = c
+	_bricks.erase(core)    # the biggest piece is the chassis: it never comes off
+
+
+## How many bricks can still be shot off this car.
+func bricks_left() -> int:
+	return _bricks.size()
+
+
+## World height of the top of the car's highest remaining body piece.
+func highest_brick_y() -> float:
+	var top := -INF
+	for c in _visual.get_child(0).get_children():
+		if c is MeshInstance3D and c.name.begins_with("brick_"):
+			top = maxf(top, (c.global_transform * (c as MeshInstance3D).mesh.get_aabb()).end.y)
+	return top
+
+
+## Shoots the `count` highest remaining bricks off the car; they become BrickDebris in the car's world.
+func shed_bricks(count: int, origin: Vector3) -> void:
+	var world := get_parent()
+	if world == null:
+		return
+	for i in count:
+		if _bricks.is_empty():
+			return
+		var best := 0
+		for k in _bricks.size():
+			if _top_of(_bricks[k]) > _top_of(_bricks[best]):
+				best = k
+		var brick: MeshInstance3D = _bricks[best]
+		_bricks.remove_at(best)
+		BrickDebris.shoot_off(brick, world, origin, GameConfig.GAME_SCALE, self)
+
+
+func _top_of(b: MeshInstance3D) -> float:
+	return (b.global_transform * b.mesh.get_aabb()).end.y
 
 
 func set_input(throttle: float, steer: float, handbrake: bool) -> void:
@@ -140,11 +195,14 @@ func use_weapon() -> void:
 
 ## The hit effect of explosive weapons (rocket, bomb): throws the car away from `origin`.
 ## Goes through apply_hit, so a shield absorbs it. Returns true if the shield absorbed it.
-func knock_back(origin: Vector3, speed_change: float = KNOCK_SPEED) -> bool:
+func knock_back(origin: Vector3, speed_change: float = KNOCK_SPEED, bricks: int = BRICKS_PER_BLAST) -> bool:
 	var away := global_position - origin
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.01 else -forward()
-	return apply_hit((away * speed_change + Vector3.UP * KNOCK_LIFT) * mass)
+	var absorbed := apply_hit((away * speed_change + Vector3.UP * KNOCK_LIFT) * mass)
+	if not absorbed:
+		shed_bricks(bricks, origin)
+	return absorbed
 
 
 ## Shield API for weapons (bomb, rocket):
@@ -287,6 +345,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 func _process(delta: float) -> void:
+	_boost_fire.emitting = _boost_left > 0.0
+	_boost_fire.position = -forward() * 0.7 + Vector3(0, -0.15, 0)
 	if _visual == null:
 		return
 	var up := ground_normal if grounded else Vector3.UP

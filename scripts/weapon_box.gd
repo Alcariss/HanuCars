@@ -7,7 +7,9 @@ var respawn_seconds := 8.0
 
 var _active := true
 var _respawn_left := 0.0
+var contents: Weapon                  # what the box hands out; shown by its icon
 var _visual: MeshInstance3D
+var _icon: Sprite3D
 
 
 ## The weapon pool as data: id -> constructor and drop weight for the leader / for the last car
@@ -84,6 +86,16 @@ func _init() -> void:
 	bm.material = m
 	_visual.mesh = bm
 	add_child(_visual)
+	_icon = Sprite3D.new()
+	_icon.name = "Icon"
+	_icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_icon.shaded = false
+	_icon.double_sided = true
+	_icon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	_icon.pixel_size = 1.6 / WeaponIcons.SIZE
+	_icon.position = Vector3(0, 1.6, 0)
+	add_child(_icon)
+	_roll_contents()
 	body_entered.connect(_on_body_entered)
 
 
@@ -99,8 +111,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if not _active or not (body is RcCar):
 		return
-	var weapon: Weapon = roll_weapon((body as RcCar).place_fraction)
-	if (body as RcCar).give_weapon(weapon):
+	if (body as RcCar).give_weapon(contents):
 		_respawn_left = respawn_seconds
 		_set_active(false)
 
@@ -108,5 +119,14 @@ func _on_body_entered(body: Node3D) -> void:
 func _set_active(on: bool) -> void:
 	_active = on
 	_visual.visible = on
+	_icon.visible = on
+	if on:
+		_roll_contents()
 	# a respawned box must also notice a car that is already inside it
 	set_deferred("monitoring", on)
+
+
+## Decides what is inside (neutral odds, so the icon can promise it) and shows its icon.
+func _roll_contents() -> void:
+	contents = roll_weapon(0.5)
+	_icon.texture = WeaponIcons.texture(contents.id)

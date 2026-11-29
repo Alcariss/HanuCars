@@ -57,4 +57,4 @@ func _physics_process(delta: float) -> void:
 
 func _on_body_entered(body: Node3D) -> void:
 	if body is RcCar:
-		(body as RcCar).knock_back(global_position, knock_speed)
+		(body as RcCar).knock_back(global_position, knock_speed, 0)
