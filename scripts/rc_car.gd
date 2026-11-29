@@ -16,6 +16,10 @@ const KNOCK_SPEED := 9.0           # m/s added by an explosion, away from it
 const KNOCK_LIFT := 3.0            # m/s added upwards
 const SHIELD_MASS_FACTOR := 8.0    # a shielded car is this much heavier: rammers bounce off, it barely moves
 const LOCKED_BRAKE_RATE := 6.0     # 1/s: a locked car (finished, or on the grid) sheds its horizontal speed this fast
+const BUBBLE_RADIUS := 1.1        # visible shield sphere around the car
+const LEAN_ROLL := 0.025           # rad of body roll per m/s^2 of sideways acceleration
+const LEAN_PITCH := 0.012          # rad of body pitch per m/s^2 of forward acceleration
+const LEAN_MAX := 0.35
 const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
@@ -37,6 +41,9 @@ var _boost_speed := 1.0
 var _boost_accel := 1.0
 
 var _visual: Node3D
+var _bubble: MeshInstance3D
+var _lean := Vector2.ZERO          # smoothed (roll, pitch) of the body, radians
+var _prev_vel := Vector3.ZERO
 var _wheels := {}                  # node name -> {node, rest}
 var _spin := 0.0
 var _bad_time := 0.0
@@ -51,6 +58,7 @@ func _init() -> void:
 	sphere.radius = RADIUS
 	shape.shape = sphere
 	add_child(shape)
+	_make_bubble()
 	var mat := PhysicsMaterial.new()
 	# Zero contact friction: the ground would otherwise eat every impulse (collisions, slides) within
 	# ~0.2 s. Traction comes from DriveModel.lateral_grip_rate instead.
@@ -67,6 +75,23 @@ func _init() -> void:
 	max_contacts_reported = 6
 	custom_integrator = false
 	can_sleep = false
+
+
+func _make_bubble() -> void:
+	_bubble = MeshInstance3D.new()
+	_bubble.name = "ShieldBubble"
+	var sm := SphereMesh.new()
+	sm.radius = BUBBLE_RADIUS
+	sm.height = BUBBLE_RADIUS * 2.0
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.3, 0.7, 1.0, 0.3)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sm.material = m
+	_bubble.mesh = sm
+	_bubble.visible = false
+	add_child(_bubble)
 
 
 func setup(id: String) -> void:
@@ -149,6 +174,7 @@ func _set_shield(seconds: float) -> void:
 	mass = SHIELD_MASS_FACTOR if seconds > 0.0 else _base_mass
 	if _shield_up != is_shielded():
 		_shield_up = is_shielded()
+		_bubble.visible = _shield_up
 		shield_changed.emit(_shield_up)
 
 
@@ -266,6 +292,13 @@ func _process(delta: float) -> void:
 	var up := ground_normal if grounded else Vector3.UP
 	var fwd := forward()
 	var target := Basis.looking_at(-fwd, up)
+	var right := fwd.cross(up).normalized()
+	var acc := (linear_velocity - _prev_vel) / maxf(delta, 0.0001)
+	_prev_vel = linear_velocity
+	var want := Vector2(-acc.dot(right) * LEAN_ROLL, acc.dot(fwd) * LEAN_PITCH)
+	want = want.clampf(-LEAN_MAX, LEAN_MAX)
+	_lean = _lean.lerp(want, clampf(delta * 8.0, 0.0, 1.0))
+	target = Basis(fwd, _lean.x) * Basis(right, _lean.y) * target
 	var cur := _visual.global_transform.basis.get_rotation_quaternion()
 	var q := cur.slerp(target.get_rotation_quaternion(), clampf(delta * 12.0, 0.0, 1.0))
 	_visual.global_transform = Transform3D(Basis(q), global_position - up * RADIUS)

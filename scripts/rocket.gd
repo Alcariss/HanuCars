@@ -68,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	var victim := _first_car_in_reach()
 	if victim != null:
 		victim.knock_back(global_position)
+		Explosion.spawn(get_parent(), global_position)
 		queue_free()
 	elif _travelled >= MAX_RANGE:
 		queue_free()

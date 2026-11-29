@@ -37,5 +37,6 @@ func _physics_process(_delta: float) -> void:
 		offset.y = 0.0
 		if offset.length() < HIT_RADIUS:
 			(c as RcCar).knock_back(global_position)
+			Explosion.spawn(get_parent(), global_position)
 			queue_free()
 			return

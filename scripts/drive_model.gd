@@ -23,7 +23,7 @@ static func engine_force(throttle: float, speed: float, max_speed: float = MAX_S
 
 static func steer_angle(steer_input: float, speed: float) -> float:
 	var s := clampf(steer_input, -1.0, 1.0)
-	var factor := 1.0 - 0.7 * clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
+	var factor := 1.0 - 0.4 * clampf(absf(speed) / MAX_SPEED, 0.0, 1.0)
 	return s * MAX_STEER * factor
 
 
