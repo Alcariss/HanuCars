@@ -5,6 +5,7 @@ extends RigidBody3D
 
 signal flipped
 signal weapon_changed(weapon: Weapon)    # null when the hand became empty
+signal shield_changed(on: bool)
 
 const RADIUS := 0.4
 const WHEELBASE := 1.0
@@ -12,6 +13,7 @@ const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
 const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
 const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
 const LATERAL_RATE := 12.0
+const SHIELD_MASS_FACTOR := 8.0    # a shielded car is this much heavier: rammers bounce off, it barely moves
 const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
@@ -24,6 +26,8 @@ var grounded := false
 var ground_normal := Vector3.UP
 var held_weapon: Weapon = null     # at most one
 var _boost_left := 0.0
+var _shield_left := 0.0
+var _shield_up := false            # last state announced through shield_changed
 var _boost_speed := 1.0
 var _boost_accel := 1.0
 
@@ -103,6 +107,36 @@ func use_weapon() -> void:
 	w.use(self)
 
 
+## Shield API for weapons (bomb, rocket):
+##   is_shielded()        -> whether a shield is up right now
+##   apply_hit(impulse)   -> true if the shield absorbed the hit (shield pops, nothing else happens);
+##                           false if the hit landed (impulse applied to the car). Weapons call this
+##                           instead of touching the car's velocity directly.
+func is_shielded() -> bool:
+	return _shield_left > 0.0
+
+
+func apply_hit(impulse: Vector3) -> bool:
+	if is_shielded():
+		_set_shield(0.0)
+		return true
+	apply_central_impulse(impulse)
+	return false
+
+
+## Raises (or renews) the shield for `seconds`.
+func activate_shield(seconds: float) -> void:
+	_set_shield(seconds)
+
+
+func _set_shield(seconds: float) -> void:
+	_shield_left = seconds
+	mass = SHIELD_MASS_FACTOR if seconds > 0.0 else 1.0
+	if _shield_up != is_shielded():
+		_shield_up = is_shielded()
+		shield_changed.emit(_shield_up)
+
+
 ## Temporarily multiplies the speed cap and acceleration.
 func boost(seconds: float, speed_factor: float, accel_factor: float) -> void:
 	_boost_left = seconds
@@ -172,6 +206,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var fwd_speed := v.dot(fwd)
 	var max_speed := DriveModel.MAX_SPEED
 	var accel_factor := 1.0
+	if _shield_left > 0.0:
+		_shield_left -= step
+		if _shield_left <= 0.0:
+			_set_shield(0.0)
 	if _boost_left > 0.0:
 		_boost_left -= step
 		max_speed *= _boost_speed
