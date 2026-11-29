@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: po konci závodu je k dispozici seřazený seznam všech aut s celkovým časem a nejlepším kolem.
 - [ ] Test: pořadí v tabulce souhlasí s pořadím dojetí.
