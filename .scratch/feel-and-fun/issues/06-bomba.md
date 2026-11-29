@@ -4,7 +4,7 @@
 
 **Blocked by:** 04, 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: položená bomba zůstane na trati na místě, kde byla použita.
 - [ ] Test: soupeř, který do bomby najede rychlostí nad 8 m/s, je odhozen (změří se svislý a boční ráz) a bomba zmizí.
