@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: auto přejede přes bednu a dostane zbraň; bedna zmizí a po prodlevě se obnoví.
 - [ ] Test: auto, které už zbraň drží, ji přejetím další bedny nepřepíše.
