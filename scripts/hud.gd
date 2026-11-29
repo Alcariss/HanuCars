@@ -16,6 +16,7 @@ var _time: Label
 var _place: Label
 var _hint: Label
 var _banner_left := 0.0
+var _finished := false
 
 
 static func format_time(seconds: float) -> String:
@@ -57,6 +58,7 @@ func bind(race: RaceController, player: int) -> void:
 			lap_text = "LAP %d/%d" % [mini(race.lap_of(p), race.laps), race.laps])
 	race.player_finished.connect(func(p: int, place: int, _total: float) -> void:
 		if p == _player:
+			_finished = true
 			place_text = ordinal(place)
 			_set_center("FINISH! %s" % ordinal(place))
 			_banner_left = 0.0)
@@ -68,6 +70,8 @@ func bind(race: RaceController, player: int) -> void:
 func _process(delta: float) -> void:
 	if _race != null:
 		time_text = format_time(_race.race_time())
+		if not _finished and not _race.players.is_empty():
+			place_text = "%d/%d" % [_race.place_of(_player), _race.players.size()]
 	if _banner_left > 0.0:
 		_banner_left -= delta
 		if _banner_left <= 0.0:

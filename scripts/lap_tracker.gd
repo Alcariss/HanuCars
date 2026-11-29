@@ -37,3 +37,8 @@ func best_lap() -> float:
 	if lap_times.is_empty():
 		return -1.0
 	return lap_times.min()
+
+
+## Checkpoints passed in order so far, counting the finish line at the end of each lap.
+func checkpoints_passed() -> int:
+	return lap_times.size() * checkpoint_count + _next - 1

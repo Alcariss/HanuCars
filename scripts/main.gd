@@ -3,13 +3,17 @@ extends Node
 ## The playable race: living-room track, two cars, split screen. Car ids come from `selected_ids`.
 
 static var selected_ids: Array[String] = ["car9", "car4"]
+static var player_count := 1              # human players: 1 (full screen) or 2 (split screen)
+
+const GRID_SIZE := 6                      # humans plus computer cars
 
 signal menu_requested
 
 var race_countdown := 3.0
 var auto_menu := true            # switch back to car selection when the menu is requested
 var _race_over := false
-var cars: Array[RcCar] = []
+var cars: Array[RcCar] = []     # humans first, then computer cars
+var humans: Array[RcCar] = []
 var race: RaceController
 var split_screen: SplitScreen
 var room: LivingRoomTrack
@@ -23,17 +27,21 @@ func _ready() -> void:
 	add_child(room)
 	split_screen = SplitScreen.new()
 	add_child(split_screen)
-	for i in 2:
+	for i in GRID_SIZE:
 		var car := RcCar.new()
 		room.add_child(car)
-		car.setup(selected_ids[i])
+		car.setup(selected_ids[i] if i < player_count else CarCatalog.IDS[(i * 3) % CarCatalog.IDS.size()])
 		cars.append(car)
-		split_screen.add_player(i, car)
+		if i < player_count:
+			humans.append(car)
+			split_screen.add_player(i, car)
 	race = RaceController.new()
+	for i in range(player_count, GRID_SIZE):
+		race.ai_players.append(i)
 	race.track = room.track
 	race.countdown_seconds = race_countdown
 	add_child(race)
-	for i in 2:
+	for i in player_count:
 		var hud := Hud.new()
 		split_screen.viewport_of(i).add_child(hud)
 		hud.bind(race, i)
@@ -43,11 +51,11 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	for i in cars.size():
+	for i in humans.size():
 		var a := InputSetup.axes(i)
-		cars[i].set_input(a["throttle"], a["steer"], a["handbrake"])
+		humans[i].set_input(a["throttle"], a["steer"], a["handbrake"])
 		if Input.is_action_just_pressed("p%d_reset" % (i + 1)):
-			cars[i].reset_to(Transform3D(Basis(Vector3.UP, cars[i].heading), cars[i].global_position + Vector3.UP))
+			humans[i].reset_to(Transform3D(Basis(Vector3.UP, humans[i].heading), humans[i].global_position + Vector3.UP))
 
 
 func _unhandled_input(event: InputEvent) -> void:
