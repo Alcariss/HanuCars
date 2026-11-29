@@ -17,6 +17,7 @@ static func pool() -> Dictionary:
 		"turbo": {"make": TurboWeapon, "leader": 3.0, "last": 2.0},
 		"rocket": {"make": RocketWeapon, "leader": 1.0, "last": 4.0},
 		"shield": {"make": ShieldWeapon, "leader": 3.0, "last": 1.0},
+		"bomb": {"make": BombWeapon, "leader": 3.0, "last": 1.0},
 	}
 
 

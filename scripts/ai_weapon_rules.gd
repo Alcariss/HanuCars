@@ -9,6 +9,7 @@ const TURBO_CLEAR := 12.0         # metres of free road ahead needed for a turbo
 const ROCKET_MIN := 5.0           # closer than this the rocket spawns inside the target
 const ROCKET_RANGE := 45.0        # a target further away than this is left alone (Rocket.MAX_RANGE is 80)
 const SHIELD_CLOSE := 10.0        # an opponent this close behind makes the shield worthwhile
+const BOMB_RANGE := 14.0          # an opponent this close behind steps on a bomb dropped now
 const THREAT_RANGE := 40.0        # an opponent holding rocket/bomb this close behind makes it worthwhile
 
 
@@ -17,6 +18,7 @@ static func _rules() -> Dictionary:
 	return {
 		"turbo": func(s: Dictionary) -> bool: return s["straight"] and s["ahead"] > TURBO_CLEAR,
 		"rocket": func(s: Dictionary) -> bool: return s["ahead"] >= ROCKET_MIN and s["ahead"] <= ROCKET_RANGE,
+		"bomb": func(s: Dictionary) -> bool: return s["behind"] < BOMB_RANGE,
 		"shield": func(s: Dictionary) -> bool: return s["behind"] < SHIELD_CLOSE or (s["armed_behind"] and s["behind"] < THREAT_RANGE),
 	}
 

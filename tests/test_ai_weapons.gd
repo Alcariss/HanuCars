@@ -75,7 +75,7 @@ func test_trailing_cars_get_strong_weapons_more_often_than_leaders(t: T) -> void
 
 func test_every_weapon_in_the_pool_has_weights_and_a_matching_id(t: T) -> void:
 	var w := WeaponBox.weights_for(0.5)
-	for id in ["turbo", "rocket", "shield"]:
+	for id in ["turbo", "rocket", "shield", "bomb"]:
 		t.ok(w.has(id), "%s is weighted" % id)
 	for id in w:
 		t.eq(WeaponBox.make_weapon(id).id, id, "factory builds %s" % id)
@@ -133,6 +133,12 @@ func test_shield_is_used_when_someone_is_close_behind_or_armed_behind(t: T) -> v
 	t.ok(AiWeaponRules.wants_to_use("shield", _s(INF, 30.0, false, true)), "armed opponent behind")
 	t.ok(not AiWeaponRules.wants_to_use("shield", _s(INF, 30.0)), "harmless distance")
 	t.ok(not AiWeaponRules.wants_to_use("shield", _s()), "alone")
+
+
+func test_bomb_is_used_when_a_car_is_close_behind(t: T) -> void:
+	t.ok(AiWeaponRules.wants_to_use("bomb", _s(INF, 8.0)), "opponent close behind")
+	t.ok(not AiWeaponRules.wants_to_use("bomb", _s(INF, 40.0)), "opponent far behind")
+	t.ok(not AiWeaponRules.wants_to_use("bomb", _s(10.0, INF)), "only cars ahead")
 
 
 func test_unknown_weapon_is_never_used_by_the_rules(t: T) -> void:
