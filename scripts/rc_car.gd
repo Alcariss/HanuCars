@@ -38,8 +38,10 @@ func _init() -> void:
 	shape.shape = sphere
 	add_child(shape)
 	var mat := PhysicsMaterial.new()
-	mat.friction = 0.6
-	mat.bounce = 0.1
+	# Zero contact friction: the ground would otherwise eat every impulse (collisions, slides) within
+	# ~0.2 s. Traction comes from DriveModel.lateral_grip instead.
+	mat.friction = 0.0
+	mat.bounce = 0.2
 	physics_material_override = mat
 	mass = 1.0
 	gravity_scale = 2.0
@@ -55,6 +57,7 @@ func _init() -> void:
 
 func setup(id: String) -> void:
 	car_id = id
+	mass = CarCatalog.mass_of(id)
 	var model := CarCatalog.instantiate(id)
 	if model == null:
 		push_error("RcCar.setup: cannot build car '%s': %s" % [id, CarCatalog.last_error])
