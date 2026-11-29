@@ -4,7 +4,7 @@
 
 **Blocked by:** 01, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: auto jedoucí rychlostí aspoň 10 m/s přes rampu se zvedne nad silnici a bezpečně dosedne (neuvízne, nepropadne se).
 - [ ] Test: autopilot projede celé kolo i s kontrolními body přes skoky.
