@@ -33,6 +33,7 @@ func set_player_count(n: int) -> void:
 	if n < 1 or n > 2:
 		return
 	player_count = n
+	InputSetup.install(n)                  # the gamepad follows the humans
 	_refresh_mode()
 
 
@@ -49,8 +50,8 @@ func confirm() -> void:
 
 
 func _ready() -> void:
-	InputSetup.install()
 	player_count = Main.player_count
+	InputSetup.install(player_count)
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_FULL_RECT)

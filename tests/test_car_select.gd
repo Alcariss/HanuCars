@@ -75,7 +75,7 @@ func test_car_select_scene_builds_and_shows_both_picks(t: T) -> void:
 func test_gamepad_stick_held_moves_once(t: T) -> void:
 	var cs := CarSelect.new()
 	cs.auto_start = false
-	InputSetup.install()
+	cs.set_player_count(2)            # in a two-player race the pad is P2's
 	var push := InputEventJoypadMotion.new()
 	push.axis = JOY_AXIS_LEFT_X
 	push.axis_value = 1.0
@@ -88,6 +88,20 @@ func test_gamepad_stick_held_moves_once(t: T) -> void:
 	cs._unhandled_input(release)
 	cs._unhandled_input(push)
 	t.eq(cs.selection_for(1), CarCatalog.IDS[3], "a second push after releasing moves again")
+	cs.free()
+
+
+func test_gamepad_stick_picks_the_car_of_the_only_player_when_solo(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.auto_start = false
+	cs.set_player_count(1)
+	var push := InputEventJoypadMotion.new()
+	push.axis = JOY_AXIS_LEFT_X
+	push.axis_value = 1.0
+	var p2_before := cs.selection_for(1)
+	cs._unhandled_input(push)
+	t.eq(cs.selection_for(0), CarCatalog.IDS[1], "the pad moved player 1")
+	t.eq(cs.selection_for(1), p2_before, "player 2 untouched")
 	cs.free()
 
 
