@@ -8,6 +8,7 @@ static var player_count := 1              # human players: 1 (full screen) or 2 
 const GRID_SIZE := 6                      # humans plus computer cars
 
 signal menu_requested
+signal rematch_requested
 
 var race_countdown := 3.0
 var auto_menu := true            # switch back to car selection when the menu is requested
@@ -18,6 +19,7 @@ var race: RaceController
 var split_screen: SplitScreen
 var room: LivingRoomTrack
 var huds: Array[Hud] = []
+var results_table: ResultsTable
 
 
 func _ready() -> void:
@@ -47,7 +49,7 @@ func _ready() -> void:
 		hud.bind(race, i)
 		hud.bind_weapon(cars[i])
 		huds.append(hud)
-	race.race_over.connect(func() -> void: _race_over = true)
+	race.race_over.connect(_on_race_over)
 	race.start(cars)
 
 
@@ -65,7 +67,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		request_menu()
 	elif _race_over and (event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset")):
-		request_menu()
+		request_rematch()
+
+
+func _on_race_over() -> void:
+	_race_over = true
+	var names: Array[String] = []
+	for i in cars.size():
+		names.append("%s (%s)" % ["P%d" % (i + 1) if i < player_count else "CPU %d" % (i + 1), cars[i].car_id])
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	results_table = ResultsTable.new()
+	layer.add_child(results_table)
+	results_table.show_results(race.results(), names)
+
+
+func request_rematch() -> void:
+	rematch_requested.emit()
+	if auto_menu and is_inside_tree():
+		get_tree().reload_current_scene()
 
 
 func request_menu() -> void:

@@ -128,6 +128,20 @@ func test_boxes_can_hand_out_bombs(t: T) -> void:
 	t.ok(ids.has("rocket") and ids.has("turbo"), "others still are too")
 
 
-## BLOCKED on ticket 05 (shield) until its merge: no test_ prefix, so the runner skips it.
-func skipped_until_05_shielded_car_survives_a_bomb_and_loses_the_shield(_t: T) -> void:
-	pass
+func test_shielded_car_survives_a_bomb_and_loses_the_shield(t: T) -> void:
+	Engine.time_scale = 4.0
+	var w := _world(t, 2)
+	var victim: RcCar = w["cars"][1]
+	var bomb := await _laid_bomb(t, w)
+	victim.global_position = Vector3(0, 1, bomb.global_position.z - 2.4)
+	await _frames(t, 20)
+	victim.activate_shield(30.0)
+	victim.linear_velocity = Vector3(0, 0, 12.0)
+	var peak_up := 0.0
+	for i in 60:
+		await t.tree.physics_frame
+		peak_up = maxf(peak_up, victim.linear_velocity.y)
+	t.eq(_bombs(w).size(), 0, "bomb is gone")
+	t.ok(not victim.is_shielded(), "the shield absorbed the bomb and vanished")
+	t.ok(peak_up < 2.0, "shielded car was not thrown: %f" % peak_up)
+	await _cleanup(t, w)

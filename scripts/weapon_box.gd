@@ -10,15 +10,11 @@ var _respawn_left := 0.0
 var _visual: MeshInstance3D
 
 
-## Picks the weapon a box hands out. Later tickets add the others
+## Picks the weapon a box hands out: uniform over the pool. Later tickets add weapons here
 ## (and ticket 08 weights the choice by race position).
 static func roll_weapon() -> Weapon:
-	match randi() % 3:
-		0:
-			return TurboWeapon.new()
-		1:
-			return RocketWeapon.new()
-	return BombWeapon.new()
+	var pool: Array[Weapon] = [TurboWeapon.new(), RocketWeapon.new(), ShieldWeapon.new(), BombWeapon.new()]
+	return pool.pick_random()
 
 
 ## Adds one box per spot in the track data.

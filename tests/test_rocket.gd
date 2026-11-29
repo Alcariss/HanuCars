@@ -147,8 +147,19 @@ func test_boxes_can_hand_out_rockets(t: T) -> void:
 	t.ok(ids.has("turbo"), "turbo still is too")
 
 
-## BLOCKED on ticket 05 (shield): not discovered by the runner (no test_ prefix) until the shield
-## interface lands. Rename to test_... and fill in the shield calls then. Intended behaviour: a
-## shielded car is not knocked back by a rocket and its shield is gone afterwards.
-func skipped_until_05_shielded_car_survives_a_rocket_and_loses_the_shield(_t: T) -> void:
-	pass
+func test_shielded_car_survives_a_rocket_and_loses_the_shield(t: T) -> void:
+	Engine.time_scale = 4.0
+	var w := _world(t, 2)
+	var me: RcCar = w["cars"][0]
+	var victim: RcCar = w["cars"][1]
+	_place(me, Vector3(0, 0, 0))
+	_place(victim, Vector3(0, 0, 40))
+	await _frames(t, 30)
+	victim.activate_shield(30.0)
+	t.ok(victim.is_shielded(), "victim is shielded")
+	_fire(me)
+	var peak := await _peak_speed_over(t, victim, int(Rocket.MAX_RANGE / Rocket.SPEED * 60.0) + 30)
+	t.eq(_rockets(w), 0, "rocket is gone")
+	t.ok(not victim.is_shielded(), "the shield absorbed the rocket and vanished")
+	t.ok(peak < 1.0, "shielded car was not knocked back: %f" % peak)
+	await _cleanup(t, w)
