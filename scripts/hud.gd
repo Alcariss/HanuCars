@@ -8,6 +8,7 @@ var time_text := "0:00.00"
 var place_text := ""
 var hint_text := ""
 var weapon_text := ""
+var shield_text := ""
 
 var _race: RaceController
 var _player := 0
@@ -17,6 +18,7 @@ var _time: Label
 var _place: Label
 var _hint: Label
 var _weapon: Label
+var _shield: Label
 var _banner_left := 0.0
 var _finished := false
 
@@ -46,6 +48,7 @@ func _init() -> void:
 	_place = _label(36, Control.PRESET_BOTTOM_LEFT)
 	_hint = _label(22, Control.PRESET_CENTER_BOTTOM)
 	_weapon = _label(32, Control.PRESET_BOTTOM_RIGHT)
+	_shield = _label(32, Control.PRESET_CENTER_TOP)
 
 
 func bind(race: RaceController, player: int) -> void:
@@ -75,6 +78,10 @@ func bind_weapon(car: RcCar) -> void:
 		weapon_text = w.display_name if w != null else ""
 		_refresh())
 	weapon_text = car.held_weapon.display_name if car.held_weapon != null else ""
+	car.shield_changed.connect(func(on: bool) -> void:
+		shield_text = "SHIELD" if on else ""
+		_refresh())
+	shield_text = "SHIELD" if car.is_shielded() else ""
 
 
 func _process(delta: float) -> void:
@@ -90,7 +97,7 @@ func _process(delta: float) -> void:
 
 
 func label_rects() -> Array[Rect2]:
-	return [_center.get_global_rect(), _lap.get_global_rect(), _time.get_global_rect(), _place.get_global_rect(), _hint.get_global_rect(), _weapon.get_global_rect()]
+	return [_center.get_global_rect(), _lap.get_global_rect(), _time.get_global_rect(), _place.get_global_rect(), _hint.get_global_rect(), _weapon.get_global_rect(), _shield.get_global_rect()]
 
 
 func _set_center(text: String) -> void:
@@ -104,6 +111,7 @@ func _refresh() -> void:
 	_place.text = place_text
 	_hint.text = hint_text
 	_weapon.text = weapon_text
+	_shield.text = shield_text
 
 
 func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
