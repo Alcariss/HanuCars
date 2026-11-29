@@ -69,7 +69,7 @@ func bind(race: RaceController, player: int) -> void:
 			_set_center("FINISH! %s" % ordinal(place))
 			_banner_left = 0.0)
 	race.race_over.connect(func() -> void:
-		hint_text = "Space / Enter: back to the menu    Esc: menu any time")
+		hint_text = "Space / Enter: another race    Esc: back to the menu")
 	_refresh()
 
 

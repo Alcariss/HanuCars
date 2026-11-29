@@ -43,6 +43,8 @@ func test_menu_is_reachable_with_escape_and_after_the_finish(t: T) -> void:
 	main.race_countdown = 0.2
 	t.tree.root.add_child(main)
 	main.menu_requested.connect(func(): _menu_requests += 1)
+	var rematches := []
+	main.rematch_requested.connect(func(): rematches.append(1))
 	await t.tree.create_timer(0.6).timeout
 	main._unhandled_input(_key(KEY_SPACE))                    # P1 handbrake while racing must NOT leave the race
 	t.eq(_menu_requests, 0, "handbrake during the race does not open the menu")
@@ -50,7 +52,8 @@ func test_menu_is_reachable_with_escape_and_after_the_finish(t: T) -> void:
 	t.eq(_menu_requests, 1, "Esc opens the menu at any time")
 	main.race.race_over.emit()
 	main._unhandled_input(_key(KEY_SPACE))
-	t.eq(_menu_requests, 2, "after the race, confirm returns to the menu")
+	t.eq(_menu_requests, 1, "confirm after the race is not the menu")
+	t.eq(rematches.size(), 1, "after the race, confirm starts another race")
 	main.queue_free()
 	Engine.time_scale = 1.0
 	await t.tree.process_frame
