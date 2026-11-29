@@ -4,7 +4,7 @@
 
 **Blocked by:** 03, 04
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test: ve závodě s počítačem aspoň jedno auto počítače během jednoho kola zbraň sebere a použije.
 - [ ] Test: auto počítače nepoužije zbraň ve chvíli, kdy ji nemá ani když je v pořadí poslední.

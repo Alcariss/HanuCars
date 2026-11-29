@@ -32,6 +32,7 @@ var _offtrack: Array[float] = []
 var _flip_left: Array[float] = []
 var _finished: Array[bool] = []
 var _finish_place: Array[int] = []
+var _finish_time: Array[float] = []
 var _finish_count := 0
 var _active := false
 var _running := false
@@ -48,6 +49,7 @@ func start(cars: Array[RcCar]) -> void:
 	_flip_left.clear()
 	_finished.clear()
 	_finish_place.clear()
+	_finish_time.clear()
 	_finish_count = 0
 	_running = false
 	_clock = 0.0
@@ -68,6 +70,7 @@ func start(cars: Array[RcCar]) -> void:
 		_flip_left.append(-1.0)
 		_finished.append(false)
 		_finish_place.append(0)
+		_finish_time.append(-1.0)
 		cars[i].reset_to(grid[i])
 		cars[i].lock()
 		cars[i].flipped.connect(_on_flipped.bind(i))
@@ -80,10 +83,29 @@ func race_time() -> float:
 
 ## Live race position of a player, 1 = leading.
 func place_of(player: int) -> int:
+	return _order().find(player) + 1
+
+
+## Table of the race so far (see RaceResults), best car first; final once race_over has fired.
+func results() -> Array[Dictionary]:
+	var best: Array[float] = []
+	for tracker in _trackers:
+		best.append(tracker.best_lap())
+	return RaceResults.build(_order(), _finish_time, best)
+
+
+func _order() -> Array[int]:
 	var progress: Array[float] = []
 	for i in players.size():
 		progress.append(Standings.progress(track, _trackers[i].checkpoints_passed(), players[i].global_position))
-	return Standings.rank(progress, _finish_place).find(player) + 1
+	return Standings.rank(progress, _finish_place)
+
+
+## Tells every car how far back it is (0 = leading, 1 = last) for the weapon boxes.
+func _update_place_fractions() -> void:
+	var last := maxf(players.size() - 1.0, 1.0)
+	for i in players.size():
+		players[i].place_fraction = (place_of(i) - 1) / last
 
 
 func lap_of(player: int) -> int:
@@ -106,6 +128,7 @@ func _physics_process(delta: float) -> void:
 			race_started.emit()
 		return
 	_race_time += delta
+	_update_place_fractions()
 	for i in players.size():
 		if _finished[i]:
 			continue
@@ -119,7 +142,7 @@ func _drive_ai(i: int, delta: float) -> void:
 		return
 	var driver: AiDriver = _drivers[i]
 	var route: Dictionary = _routes[i]
-	driver.drive(players[i], route["points"], route["cp_index"][_last_cp[i]] + 1, delta)
+	driver.drive(players[i], route["points"], route["cp_index"][_last_cp[i]] + 1, delta, players)
 	if driver.stuck_time >= stuck_seconds:
 		driver.clear_stuck()
 		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
@@ -180,6 +203,7 @@ func _on_checkpoint(index: int, body: Node3D) -> void:
 		_finished[i] = true
 		_finish_count += 1
 		_finish_place[i] = _finish_count
+		_finish_time[i] = _race_time
 		players[i].lock()
 		player_finished.emit(i, _finish_count, _race_time)
 		if _finish_count == players.size():
