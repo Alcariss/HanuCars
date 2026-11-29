@@ -23,7 +23,7 @@ var huds: Array[Hud] = []
 func _ready() -> void:
 	InputSetup.install()
 	get_viewport().disable_3d = true            # the window itself shows only the two sub-viewports
-	room = LivingRoomTrack.new()
+	room = PlayroomTrack.new()
 	add_child(room)
 	split_screen = SplitScreen.new()
 	add_child(split_screen)
@@ -38,6 +38,8 @@ func _ready() -> void:
 	race = RaceController.new()
 	for i in range(player_count, GRID_SIZE):
 		race.ai_players.append(i)
+		if i % 2 == 1:
+			race.ai_shortcut_players.append(i)
 	race.track = room.track
 	race.countdown_seconds = race_countdown
 	add_child(race)

@@ -20,9 +20,11 @@ var offtrack_seconds := 3.0
 var flip_recover_seconds := 2.0
 var players: Array[RcCar] = []
 var ai_players: Array[int] = []       # indices into `players` driven by the computer
+var ai_shortcut_players: Array[int] = []   # computer cars that take the track's shortcut (the others stay on the main road)
 var stuck_seconds := 2.0              # a computer car that barely moves this long is put back on the road
 
 var _drivers := {}                    # player index -> AiDriver
+var _routes := {}                     # player index -> TrackRoot.ai_route()
 
 var _trackers: Array[LapTracker] = []
 var _last_cp: Array[int] = []
@@ -52,8 +54,10 @@ func start(cars: Array[RcCar]) -> void:
 	_race_time = 0.0
 	_last_tick = -1
 	_drivers.clear()
+	_routes.clear()
 	for i in ai_players:
 		_drivers[i] = AiDriver.new()
+		_routes[i] = track.ai_route(ai_shortcut_players.has(i))
 	var grid := TrackBuilder.start_transforms(track, cars.size())
 	if not track.checkpoint_passed.is_connected(_on_checkpoint):
 		track.checkpoint_passed.connect(_on_checkpoint)
@@ -114,7 +118,8 @@ func _drive_ai(i: int, delta: float) -> void:
 	if not _drivers.has(i):
 		return
 	var driver: AiDriver = _drivers[i]
-	driver.drive(players[i], track.waypoints, _last_cp[i] + 1, delta)
+	var route: Dictionary = _routes[i]
+	driver.drive(players[i], route["points"], route["cp_index"][_last_cp[i]] + 1, delta)
 	if driver.stuck_time >= stuck_seconds:
 		driver.clear_stuck()
 		players[i].reset_to(TrackBuilder.nearest_checkpoint_transform(track, _last_cp[i]))
@@ -148,7 +153,7 @@ func _is_off_road(p: Vector3) -> bool:
 		return true
 	var flat := Vector3(p.x, 0.0, p.z)
 	var best := INF
-	for seg in track.segments:
+	for seg in track.segments + track.branch_segments:
 		var a: Vector3 = seg[0]
 		var b: Vector3 = seg[1]
 		var q := Geometry3D.get_closest_point_to_segment(flat, Vector3(a.x, 0, a.z), Vector3(b.x, 0, b.z))

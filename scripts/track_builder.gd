@@ -10,7 +10,13 @@ const CURB_H := 0.35
 static var last_error := ""
 
 
-static func build(waypoints: Array[Vector3], width: float) -> TrackRoot:
+## `extras` (all optional):
+##   "ramps":    [{seg: int, t: float}]  jump ramp on main segment `seg`, `t` (0..1) of the way along it
+##   "branches": [{from: int, points: Array[Vector3], cp_at: Array[int], width: float}]
+##               a shortcut road from waypoint `from` to waypoint `from + cp_at.size() + 1`. `points` is its
+##               centre line including both end waypoints; checkpoint from+1+k (replacing the bypassed
+##               waypoint's one) sits at points[cp_at[k]].
+static func build(waypoints: Array[Vector3], width: float, extras: Dictionary = {}) -> TrackRoot:
 	if waypoints.size() < 3:
 		last_error = "a track needs at least 3 waypoints, got %d" % waypoints.size()
 		return null
@@ -34,44 +40,172 @@ static func build(waypoints: Array[Vector3], width: float) -> TrackRoot:
 				Vector3(width, ROAD_THICK, length + width * 0.6), road_mat, true)
 		# checkpoint at waypoint i, oriented along the outgoing segment
 		_checkpoint(root, i, a, basis, width)
-	_walls(root, curb_mat)
-	_weapon_spots(root)
+	var branches: Array = extras.get("branches", [])
+	for b in branches:
+		_branch(root, b, road_mat)
+	_walls(root, curb_mat, _junction_gaps(root))
+	for b in branches:
+		_branch_walls(root, b, curb_mat)
+	var ramp_segments: Array[int] = []
+	for r in extras.get("ramps", []):
+		_ramp(root, int(r["seg"]), float(r["t"]))
+		ramp_segments.append(int(r["seg"]))
+	_weapon_spots(root, ramp_segments)
 	root.checkpoint_count = n
 	return root
 
 
 ## Curbs and invisible walls follow the road edge as mitred polylines, so at a corner they meet
 ## exactly instead of poking into the neighbouring segment.
-static func _walls(root: TrackRoot, curb_mat: Material) -> void:
-	var wp := root.waypoints
+static func _walls(root: TrackRoot, curb_mat: Material, gaps: Array) -> void:
+	var n := root.waypoints.size()
+	for edge in _edges(root.waypoints, root.width * 0.5 + 0.25, true):
+		for i in n:
+			_wall_run(root, edge[i], edge[(i + 1) % n], curb_mat, gaps, root.walls)
+
+
+## The two edge polylines of a centre line, mitred at the corners (an open line ends square).
+static func _edges(wp: Array[Vector3], off: float, closed: bool) -> Array:
 	var n := wp.size()
-	var off := root.width * 0.5 + 0.25
 	var edges: Array = [[], []]
 	for i in n:
-		var prev_dir := (wp[i] - wp[(i - 1 + n) % n]).normalized()
 		var next_dir := (wp[(i + 1) % n] - wp[i]).normalized()
+		var prev_dir := (wp[i] - wp[(i - 1 + n) % n]).normalized()
+		if not closed and i == 0:
+			prev_dir = next_dir
+		if not closed and i == n - 1:
+			next_dir = prev_dir
 		var n_prev := prev_dir.cross(Vector3.UP).normalized()
 		var n_next := next_dir.cross(Vector3.UP).normalized()
 		var miter := (n_prev + n_next).normalized()
 		var d := off / maxf(miter.dot(n_next), 0.35)
 		edges[0].append(wp[i] + miter * d)
 		edges[1].append(wp[i] - miter * d)
-	for edge in edges:
-		for i in n:
-			var a: Vector3 = edge[i]
-			var b: Vector3 = edge[(i + 1) % n]
-			var dir := (b - a).normalized()
-			var length := a.distance_to(b) + 0.05
-			var basis := Basis.looking_at(-dir, Vector3.UP)
-			var mid := (a + b) * 0.5
-			root.walls.append([a, b])
-			_box(root, Transform3D(basis, mid + Vector3.UP * CURB_H * 0.5), Vector3(0.5, CURB_H, length), curb_mat, false)
-			_box(root, Transform3D(basis, mid + Vector3.UP * WALL_H * 0.5), Vector3(0.5, WALL_H, length), null, true)
+	return edges
+
+
+## One wall run a->b minus the stretches inside a gap; each remaining piece is recorded in `record`.
+static func _wall_run(root: TrackRoot, a: Vector3, b: Vector3, curb_mat: Material, gaps: Array, record: Array) -> void:
+	var samples := maxi(int(ceil(a.distance_to(b) / 0.5)), 1)
+	var piece_start := -1
+	for k in range(samples + 1):
+		var open := not _in_gap(a.lerp(b, float(k) / float(samples)), gaps)
+		if open and piece_start < 0:
+			piece_start = k
+		if piece_start >= 0 and (not open or k == samples):
+			var last := k if open else k - 1
+			if last > piece_start:
+				_wall_piece(root, a.lerp(b, float(piece_start) / float(samples)),
+						a.lerp(b, float(last) / float(samples)), curb_mat, record)
+			piece_start = -1
+
+
+## A gap is {center, dir, side, radius}: the part of the disc on `side` (+1/-1, 0 = both) of the line
+## through `center` along `dir`.
+static func _in_gap(p: Vector3, gaps: Array) -> bool:
+	for g in gaps:
+		var c: Vector3 = g["center"]
+		if Vector2(p.x - c.x, p.z - c.z).length() > float(g["radius"]):
+			continue
+		var d: Vector3 = g["dir"]
+		var side := d.x * (p.z - c.z) - d.z * (p.x - c.x)
+		if float(g["side"]) == 0.0 or side * float(g["side"]) >= 0.0:
+			return true
+	return false
+
+
+static func _wall_piece(root: TrackRoot, a: Vector3, b: Vector3, curb_mat: Material, record: Array) -> void:
+	var dir := (b - a).normalized()
+	var length := a.distance_to(b) + 0.05
+	var basis := Basis.looking_at(-dir, Vector3.UP)
+	var mid := (a + b) * 0.5
+	record.append([a, b])
+	_box(root, Transform3D(basis, mid + Vector3.UP * CURB_H * 0.5), Vector3(0.5, CURB_H, length), curb_mat, false)
+	_box(root, Transform3D(basis, mid + Vector3.UP * WALL_H * 0.5), Vector3(0.5, WALL_H, length), null, true)
+
+
+const JUNCTION_RADIUS := 11.0
+
+
+## Openings in the main walls where each shortcut leaves and rejoins, on the side the shortcut is on.
+static func _junction_gaps(root: TrackRoot) -> Array:
+	var gaps: Array = []
+	var wp := root.waypoints
+	for b in root.branches:
+		var pts: Array = b["points"]
+		var from := int(b["from"])
+		var to := int(b["to"])
+		gaps.append(_gap(wp[from], (wp[(from + 1) % wp.size()] - wp[from]).normalized(), pts[1]))
+		gaps.append(_gap(wp[to], (wp[(to + 1) % wp.size()] - wp[to]).normalized(), pts[pts.size() - 2]))
+	return gaps
+
+
+static func _gap(center: Vector3, dir: Vector3, toward: Vector3) -> Dictionary:
+	var side := signf(dir.x * (toward.z - center.z) - dir.z * (toward.x - center.x))
+	return {"center": center, "dir": dir, "side": side if side != 0.0 else 1.0, "radius": JUNCTION_RADIUS}
+
+
+## A shortcut road with its own walls and the checkpoints that stand in for the bypassed ones.
+static func _branch(root: TrackRoot, b: Dictionary, road_mat: Material) -> void:
+	var pts: Array = b["points"]
+	var w: float = b["width"]
+	var recorded := b.duplicate()
+	recorded["to"] = int(b["from"]) + (b["cp_at"] as Array).size() + 1
+	root.branches.append(recorded)
+	for i in pts.size() - 1:
+		var p: Vector3 = pts[i]
+		var q: Vector3 = pts[i + 1]
+		root.branch_segments.append([p, q])
+		var basis := Basis.looking_at(-(q - p).normalized(), Vector3.UP)
+		_box(root, Transform3D(basis, (p + q) * 0.5 - Vector3.UP * ROAD_THICK * 0.5),
+				Vector3(w, ROAD_THICK, p.distance_to(q) + w * 0.3), road_mat, true)
+	var cp_at: Array = b["cp_at"]
+	for k in cp_at.size():
+		var i: int = cp_at[k]
+		var dir := ((pts[i + 1] as Vector3) - (pts[i - 1] as Vector3)).normalized()
+		_checkpoint(root, int(b["from"]) + 1 + k, pts[i], Basis.looking_at(-dir, Vector3.UP), w, true)
+
+
+## Walls along both sides of a shortcut, left open where it meets the main road.
+static func _branch_walls(root: TrackRoot, b: Dictionary, curb_mat: Material) -> void:
+	var pts: Array[Vector3] = []
+	pts.assign(b["points"])
+	var gaps: Array = []
+	for end in [pts[0], pts[pts.size() - 1]]:
+		gaps.append({"center": end, "dir": Vector3.RIGHT, "side": 0.0, "radius": JUNCTION_RADIUS})
+	var unused: Array = []
+	for edge in _edges(pts, float(b["width"]) * 0.5 + 0.25, false):
+		for i in pts.size() - 1:
+			_wall_run(root, edge[i], edge[i + 1], curb_mat, gaps, unused)
+
+
+const RAMP_LENGTH := 6.0
+const RAMP_ANGLE := 18.0   # degrees; the top rises about 1.9 m
+
+
+## A wedge across the road: its top surface starts flush with the road and climbs along the segment.
+static func _ramp(root: TrackRoot, seg_index: int, t: float) -> void:
+	var seg: Array = root.segments[seg_index]
+	var a: Vector3 = seg[0]
+	var b: Vector3 = seg[1]
+	var dir := (b - a).normalized()
+	var start := a.lerp(b, t)
+	var th := deg_to_rad(RAMP_ANGLE)
+	var slope := dir * cos(th) + Vector3.UP * sin(th)
+	var up := Vector3.UP * cos(th) - dir * sin(th)
+	var thick := 0.6
+	var center := start + slope * RAMP_LENGTH * 0.5 - up * thick * 0.5
+	_box(root, Transform3D(Basis.looking_at(-slope, up), center), Vector3(root.width, thick, RAMP_LENGTH),
+			_mat(Color(0.95, 0.75, 0.2)), true)
+	root.ramps.append({"start": start, "dir": dir, "length": RAMP_LENGTH})
 
 
 ## Three boxes side by side across the road at the middle of every segment.
-static func _weapon_spots(root: TrackRoot) -> void:
-	for seg in root.segments:
+static func _weapon_spots(root: TrackRoot, skip_segments: Array[int]) -> void:
+	for si in root.segments.size():
+		if skip_segments.has(si):
+			continue
+		var seg: Array = root.segments[si]
 		var a: Vector3 = seg[0]
 		var b: Vector3 = seg[1]
 		var dir := (b - a).normalized()
@@ -134,9 +268,11 @@ static func _box(root: Node3D, t: Transform3D, size: Vector3, mat: Material, sol
 		root.add_child(body)
 
 
-static func _checkpoint(root: TrackRoot, index: int, pos: Vector3, basis: Basis, width: float) -> void:
+static func _checkpoint(root: TrackRoot, index: int, pos: Vector3, basis: Basis, width: float, on_branch := false) -> void:
 	var area := Area3D.new()
 	area.set_meta("index", index)
+	if on_branch:
+		area.set_meta("branch", true)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(width + 2.0, 3.0, 1.5)
