@@ -10,10 +10,10 @@ const REVERSE_MAX_SPEED := 5.0
 const STOPPED := 0.5            # below this forward speed negative throttle means reverse
 
 
-static func engine_force(throttle: float, speed: float) -> float:
+static func engine_force(throttle: float, speed: float, max_speed: float = MAX_SPEED) -> float:
 	throttle = clampf(throttle, -1.0, 1.0)
 	if throttle >= 0.0:
-		var headroom := clampf(1.0 - maxf(speed, 0.0) / MAX_SPEED, 0.0, 1.0)
+		var headroom := clampf(1.0 - maxf(speed, 0.0) / max_speed, 0.0, 1.0)
 		return throttle * ACCEL * headroom
 	if speed > STOPPED:
 		return throttle * BRAKE

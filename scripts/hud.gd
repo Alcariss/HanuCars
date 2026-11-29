@@ -7,6 +7,7 @@ var lap_text := ""
 var time_text := "0:00.00"
 var place_text := ""
 var hint_text := ""
+var weapon_text := ""
 
 var _race: RaceController
 var _player := 0
@@ -15,6 +16,7 @@ var _lap: Label
 var _time: Label
 var _place: Label
 var _hint: Label
+var _weapon: Label
 var _banner_left := 0.0
 
 
@@ -42,6 +44,7 @@ func _init() -> void:
 	_time = _label(28, Control.PRESET_TOP_RIGHT)
 	_place = _label(36, Control.PRESET_BOTTOM_LEFT)
 	_hint = _label(22, Control.PRESET_CENTER_BOTTOM)
+	_weapon = _label(32, Control.PRESET_BOTTOM_RIGHT)
 
 
 func bind(race: RaceController, player: int) -> void:
@@ -65,6 +68,13 @@ func bind(race: RaceController, player: int) -> void:
 	_refresh()
 
 
+func bind_weapon(car: RcCar) -> void:
+	car.weapon_changed.connect(func(w: Weapon) -> void:
+		weapon_text = w.display_name if w != null else ""
+		_refresh())
+	weapon_text = car.held_weapon.display_name if car.held_weapon != null else ""
+
+
 func _process(delta: float) -> void:
 	if _race != null:
 		time_text = format_time(_race.race_time())
@@ -76,7 +86,7 @@ func _process(delta: float) -> void:
 
 
 func label_rects() -> Array[Rect2]:
-	return [_center.get_global_rect(), _lap.get_global_rect(), _time.get_global_rect(), _place.get_global_rect(), _hint.get_global_rect()]
+	return [_center.get_global_rect(), _lap.get_global_rect(), _time.get_global_rect(), _place.get_global_rect(), _hint.get_global_rect(), _weapon.get_global_rect()]
 
 
 func _set_center(text: String) -> void:
@@ -89,6 +99,7 @@ func _refresh() -> void:
 	_time.text = time_text
 	_place.text = place_text
 	_hint.text = hint_text
+	_weapon.text = weapon_text
 
 
 func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
@@ -105,6 +116,9 @@ func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
 		Control.PRESET_TOP_RIGHT:
 			l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		Control.PRESET_BOTTOM_LEFT:
+			l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		Control.PRESET_BOTTOM_RIGHT:
+			l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 			l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		Control.PRESET_CENTER:
 			l.grow_horizontal = Control.GROW_DIRECTION_BOTH

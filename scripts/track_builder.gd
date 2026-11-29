@@ -35,6 +35,7 @@ static func build(waypoints: Array[Vector3], width: float) -> TrackRoot:
 		# checkpoint at waypoint i, oriented along the outgoing segment
 		_checkpoint(root, i, a, basis, width)
 	_walls(root, curb_mat)
+	_weapon_spots(root)
 	root.checkpoint_count = n
 	return root
 
@@ -66,6 +67,18 @@ static func _walls(root: TrackRoot, curb_mat: Material) -> void:
 			root.walls.append([a, b])
 			_box(root, Transform3D(basis, mid + Vector3.UP * CURB_H * 0.5), Vector3(0.5, CURB_H, length), curb_mat, false)
 			_box(root, Transform3D(basis, mid + Vector3.UP * WALL_H * 0.5), Vector3(0.5, WALL_H, length), null, true)
+
+
+## Three boxes side by side across the road at the middle of every segment.
+static func _weapon_spots(root: TrackRoot) -> void:
+	for seg in root.segments:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var dir := (b - a).normalized()
+		var right := dir.cross(Vector3.UP).normalized()
+		var mid := (a + b) * 0.5
+		for k in [-1.0, 0.0, 1.0]:
+			root.weapon_spots.append(mid + right * k * root.width * 0.28)
 
 
 static func checkpoint_count(root: TrackRoot) -> int:
