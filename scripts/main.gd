@@ -4,7 +4,11 @@ extends Node
 
 static var selected_ids: Array[String] = ["car9", "car4"]
 
+signal menu_requested
+
 var race_countdown := 3.0
+var auto_menu := true            # switch back to car selection when the menu is requested
+var _race_over := false
 var cars: Array[RcCar] = []
 var race: RaceController
 var split_screen: SplitScreen
@@ -34,6 +38,7 @@ func _ready() -> void:
 		split_screen.viewport_of(i).add_child(hud)
 		hud.bind(race, i)
 		huds.append(hud)
+	race.race_over.connect(func() -> void: _race_over = true)
 	race.start(cars)
 
 
@@ -43,3 +48,16 @@ func _physics_process(_delta: float) -> void:
 		cars[i].set_input(a["throttle"], a["steer"], a["handbrake"])
 		if Input.is_action_just_pressed("p%d_reset" % (i + 1)):
 			cars[i].reset_to(Transform3D(Basis(Vector3.UP, cars[i].heading), cars[i].global_position + Vector3.UP))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		request_menu()
+	elif _race_over and (event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset")):
+		request_menu()
+
+
+func request_menu() -> void:
+	menu_requested.emit()
+	if auto_menu and is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/car_select.tscn")

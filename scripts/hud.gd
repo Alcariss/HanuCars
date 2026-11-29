@@ -6,6 +6,7 @@ var center_text := ""
 var lap_text := ""
 var time_text := "0:00.00"
 var place_text := ""
+var hint_text := ""
 
 var _race: RaceController
 var _player := 0
@@ -13,6 +14,7 @@ var _center: Label
 var _lap: Label
 var _time: Label
 var _place: Label
+var _hint: Label
 var _banner_left := 0.0
 
 
@@ -39,6 +41,7 @@ func _init() -> void:
 	_lap = _label(28, Control.PRESET_TOP_LEFT)
 	_time = _label(28, Control.PRESET_TOP_RIGHT)
 	_place = _label(36, Control.PRESET_BOTTOM_LEFT)
+	_hint = _label(22, Control.PRESET_CENTER_BOTTOM)
 
 
 func bind(race: RaceController, player: int) -> void:
@@ -57,6 +60,8 @@ func bind(race: RaceController, player: int) -> void:
 			place_text = ordinal(place)
 			_set_center("FINISH! %s" % ordinal(place))
 			_banner_left = 0.0)
+	race.race_over.connect(func() -> void:
+		hint_text = "Space / Enter: back to the menu    Esc: menu any time")
 	_refresh()
 
 
@@ -70,6 +75,10 @@ func _process(delta: float) -> void:
 	_refresh()
 
 
+func label_rects() -> Array[Rect2]:
+	return [_center.get_global_rect(), _lap.get_global_rect(), _time.get_global_rect(), _place.get_global_rect(), _hint.get_global_rect()]
+
+
 func _set_center(text: String) -> void:
 	center_text = text
 
@@ -79,6 +88,7 @@ func _refresh() -> void:
 	_lap.text = lap_text
 	_time.text = time_text
 	_place.text = place_text
+	_hint.text = hint_text
 
 
 func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
@@ -90,4 +100,17 @@ func _label(size_px: int, preset: Control.LayoutPreset) -> Label:
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(l)
 	l.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 16)
+	# The label is placed while its text is still empty, so say which way it grows once text arrives.
+	match preset:
+		Control.PRESET_TOP_RIGHT:
+			l.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		Control.PRESET_BOTTOM_LEFT:
+			l.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		Control.PRESET_CENTER:
+			l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			l.grow_vertical = Control.GROW_DIRECTION_BOTH
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		Control.PRESET_CENTER_BOTTOM:
+			l.grow_horizontal = Control.GROW_DIRECTION_BOTH
+			l.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	return l

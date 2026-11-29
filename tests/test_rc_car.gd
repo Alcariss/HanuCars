@@ -142,3 +142,27 @@ func test_every_catalog_car_drives(t: T) -> void:
 		await _frames(t, 90)
 		t.ok(car.speed() > 1.0, "%s drives: speed %f" % [id, car.speed()])
 		await _cleanup(t, w[0])
+
+
+func test_wall_contact_does_not_tilt_the_car(t: T) -> void:
+	var w := _world(t)
+	var car: RcCar = w[1]
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40, 10, 1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0, 5, 8)
+	w[0].add_child(wall)
+	car.global_position = Vector3(0, 1.0, 0)      # forward is +Z, straight at the wall
+	car.set_input(1.0, 0.0, false)
+	var min_normal_y := 1.0
+	for i in 400:
+		await t.tree.physics_frame
+		if i > 150 and car.grounded:
+			min_normal_y = minf(min_normal_y, car.ground_normal.y)
+	t.ok(min_normal_y >= 0.9, "ground normal stays level while pushing into a wall: %f" % min_normal_y)
+	await t.tree.process_frame
+	t.ok(car.model_root().global_transform.basis.y.y >= 0.9, "model stays upright against the wall: %f" % car.model_root().global_transform.basis.y.y)
+	await _cleanup(t, w[0])

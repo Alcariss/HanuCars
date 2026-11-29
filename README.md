@@ -28,7 +28,7 @@ Výběr aut: P1 A/D a mezerník, P2 ←/→ a Enter. Oba mohou vybrat stejné au
   Na stroji není virtuální displej, takže se to nepodařilo změřit. První spuštění by mělo ověřit hlavně:
   zobrazení obou polovin obrazovky, ladění jízdy (`scripts/drive_model.gd`, `scripts/rc_car.gd`) a plynulost
   s nejtěžším modelem car4 (≈29 000 trojúhelníků; obě poloviny obrazovky vykreslují celý svět).
-- Pokud je FPS pod 60: vypnout stíny (už jsou vypnuté), snížit `GameConfig.GAME_SCALE` nebo rozlišení viewportů.
+- Pokud je FPS pod 60: vypnout stíny (už jsou vypnuté), snížit rozlišení viewportů nebo zjednodušit model car4 (`GameConfig.GAME_SCALE` velikost nemění cenu vykreslení).
 
 ## Známé nedokonalosti modelů
 car4 je hladké tělo s velkým počtem trojúhelníků; háky a drážky v kolech jsou zjednodušené; car7 a car8 nemají potisk obličeje.

@@ -91,3 +91,35 @@ func test_time_text_runs_only_after_the_start(t: T) -> void:
 	Engine.time_scale = 1.0
 	ctx["world"].queue_free()
 	await t.tree.process_frame
+
+
+func test_labels_stay_inside_a_small_viewport(t: T) -> void:
+	var vp := SubViewport.new()
+	vp.size = Vector2i(640, 720)
+	t.tree.root.add_child(vp)
+	var hud := Hud.new()
+	vp.add_child(hud)
+	hud.lap_text = "LAP 3/3"
+	hud.time_text = "12:34.56"
+	hud.center_text = "FINISH! 1st"
+	hud.place_text = "1st"
+	await t.tree.process_frame
+	await t.tree.process_frame
+	var bounds := Rect2(0, 0, 640, 720)
+	for r in hud.label_rects():
+		t.ok(bounds.encloses(r), "label rect %s lies inside %s" % [str(r), str(bounds)])
+	vp.queue_free()
+	await t.tree.process_frame
+
+
+func test_end_of_race_hint_appears(t: T) -> void:
+	var ctx := _rig(t)
+	var hud: Hud = ctx["hud"]
+	t.eq(hud.hint_text, "", "no hint during the race")
+	await t.tree.create_timer(1.3).timeout
+	_lap(ctx)
+	_lap(ctx)
+	t.ok(hud.hint_text.contains("menu"), "hint mentions the menu after the race: '%s'" % hud.hint_text)
+	Engine.time_scale = 1.0
+	ctx["world"].queue_free()
+	await t.tree.process_frame

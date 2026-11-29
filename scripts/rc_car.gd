@@ -11,6 +11,7 @@ const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
 const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
 const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
 const LATERAL_RATE := 12.0
+const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
 var input_throttle := 0.0
@@ -125,7 +126,9 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	# ground normal from sphere contacts
 	var n := Vector3.ZERO
 	for i in state.get_contact_count():
-		n += state.get_contact_local_normal(i)
+		var cn := state.get_contact_local_normal(i)
+		if cn.y > GROUND_MIN_NORMAL_Y:
+			n += cn
 	grounded = n.length() > 0.001
 	ground_normal = n.normalized() if grounded else Vector3.UP
 	var fwd := forward()

@@ -70,3 +70,22 @@ func test_car_select_scene_builds_and_shows_both_picks(t: T) -> void:
 	t.eq(cs.find_children("*", "Label", true, false).filter(func(l): return l.text == CarCatalog.IDS[1]).size(), 2, "both players on car index 1 after P1 moves")
 	cs.queue_free()
 	await t.tree.process_frame
+
+
+func test_gamepad_stick_held_moves_once(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.auto_start = false
+	InputSetup.install()
+	var push := InputEventJoypadMotion.new()
+	push.axis = JOY_AXIS_LEFT_X
+	push.axis_value = 1.0
+	for i in 6:
+		cs._unhandled_input(push)         # one held push produces many motion events
+	t.eq(cs.selection_for(1), CarCatalog.IDS[2], "held stick moved player 2 exactly one car")
+	var release := InputEventJoypadMotion.new()
+	release.axis = JOY_AXIS_LEFT_X
+	release.axis_value = 0.0
+	cs._unhandled_input(release)
+	cs._unhandled_input(push)
+	t.eq(cs.selection_for(1), CarCatalog.IDS[3], "a second push after releasing moves again")
+	cs.free()

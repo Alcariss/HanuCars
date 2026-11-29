@@ -6,7 +6,10 @@ extends Control
 signal confirmed(p1_id: String, p2_id: String)
 
 var auto_start := true            # switch to the race scene on confirm
+const MOVES := {"p1_left": [0, -1], "p1_right": [0, 1], "p2_left": [1, -1], "p2_right": [1, 1]}
+
 var _index := [0, 1]
+var _held := {}                   # action -> pressed, so a held stick moves only once
 var _labels: Array[Label] = []
 var _previews: Array[Node3D] = []
 
@@ -91,13 +94,16 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("p1_left"):
-		move(0, -1)
-	elif event.is_action_pressed("p1_right"):
-		move(0, 1)
-	elif event.is_action_pressed("p2_left"):
-		move(1, -1)
-	elif event.is_action_pressed("p2_right"):
-		move(1, 1)
-	elif event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset"):
+	if event is InputEventJoypadMotion and absf((event as InputEventJoypadMotion).axis_value) < 0.2:
+		for a in MOVES:
+			_held[a] = false
+	for a in MOVES:
+		# An axis event "is" both left and right of its axis; only the pressed direction acts.
+		if event.is_action(a):
+			var pressed := event.is_action_pressed(a)
+			var was: bool = _held.get(a, false)
+			_held[a] = pressed
+			if pressed and not was:
+				move(MOVES[a][0], MOVES[a][1])
+	if event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset"):
 		confirm()
