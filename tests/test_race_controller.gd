@@ -149,3 +149,33 @@ func test_checkpoints_before_the_start_do_not_count(t: T) -> void:
 	await _wait(t, 0.1)
 	t.eq(_finished.size(), 0, "no finish during the countdown")
 	await _teardown(t, ctx)
+
+
+func _add_floor(ctx: Dictionary) -> void:
+	var floor_body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400, 1, 400)
+	shape.shape = box
+	floor_body.add_child(shape)
+	floor_body.position = Vector3(-20, -0.5, 20)
+	(ctx["world"] as Node).add_child(floor_body)
+
+
+func test_a_finished_car_comes_to_a_stop_at_the_line(t: T) -> void:
+	var ctx := _setup(t, 2)
+	_add_floor(ctx)
+	var race: RaceController = ctx["race"]
+	var cars: Array[RcCar] = ctx["cars"]
+	race.start(cars)
+	await _wait(t, 0.5)
+	cars[0].set_input(1.0, 0.0, false)
+	await _wait(t, 0.8)
+	var v_at_finish := cars[0].linear_velocity.length()
+	t.ok(v_at_finish > 6.0, "control: the car was moving when it finished: %f" % v_at_finish)
+	_lap(ctx, cars[0])
+	t.ok(cars[0].locked, "finished car is locked")
+	await _wait(t, 1.0)
+	var v := Vector2(cars[0].linear_velocity.x, cars[0].linear_velocity.z).length()
+	t.ok(v < 0.5, "finished car stopped within a second: %f m/s (was %f)" % [v, v_at_finish])
+	await _teardown(t, ctx)

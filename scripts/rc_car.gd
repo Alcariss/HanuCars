@@ -15,6 +15,7 @@ const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
 const KNOCK_SPEED := 9.0           # m/s added by an explosion, away from it
 const KNOCK_LIFT := 3.0            # m/s added upwards
 const SHIELD_MASS_FACTOR := 8.0    # a shielded car is this much heavier: rammers bounce off, it barely moves
+const LOCKED_BRAKE_RATE := 6.0     # 1/s: a locked car (finished, or on the grid) sheds its horizontal speed this fast
 const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
@@ -229,6 +230,10 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		_boost_left -= step
 		max_speed *= _boost_speed
 		accel_factor = _boost_accel
+	if locked:
+		var keep := exp(-LOCKED_BRAKE_RATE * step)
+		state.linear_velocity.x *= keep
+		state.linear_velocity.z *= keep
 	if grounded and not locked:
 		var f := DriveModel.engine_force(input_throttle, fwd_speed, max_speed)
 		state.apply_central_force(fwd * f * accel_factor * mass)
