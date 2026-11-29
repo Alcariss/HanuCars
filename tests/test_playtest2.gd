@@ -180,3 +180,39 @@ func test_reset_puts_the_car_on_the_road_facing_along_it(t: T) -> void:
 	t.ok(spot.origin.y > mid.y, "dropped from slightly above the road")
 	room.queue_free()
 	await t.tree.process_frame
+
+
+func test_rocket_has_a_body_nose_fins_and_a_flame(t: T) -> void:
+	var r := Rocket.new()
+	t.tree.root.add_child(r)
+	for n in ["Body", "Nose", "Flame", "Trail"]:
+		t.ok(r.find_child(n, true, false) != null, "rocket has a %s" % n)
+	var fins := 0
+	for c in r.find_children("Fin*", "MeshInstance3D", true, false):
+		fins += 1
+	t.ok(fins >= 3, "at least three fins: %d" % fins)
+	r.queue_free()
+	await t.tree.process_frame
+
+
+func test_rocket_flame_sits_behind_the_nose(t: T) -> void:
+	var r := Rocket.new()
+	t.tree.root.add_child(r)
+	var nose := r.find_child("Nose", true, false) as Node3D
+	var flame := r.find_child("Flame", true, false) as Node3D
+	t.ok(flame.position.z > nose.position.z + 0.3, "flame at +z (tail), nose at -z (heading): %f vs %f" % [flame.position.z, nose.position.z])
+	r.queue_free()
+	await t.tree.process_frame
+
+
+func test_bomb_is_a_ball_with_a_burning_fuse(t: T) -> void:
+	var b := Bomb.new()
+	t.tree.root.add_child(b)
+	for n in ["Ball", "Fuse", "Spark"]:
+		t.ok(b.find_child(n, true, false) != null, "bomb has a %s" % n)
+	var ball := b.find_child("Ball", true, false) as MeshInstance3D
+	t.ok(ball.mesh is SphereMesh, "ball is a sphere")
+	var spark := b.find_child("Spark", true, false) as Node3D
+	t.ok(spark.position.y > (ball.mesh as SphereMesh).radius, "spark sits above the ball: %f" % spark.position.y)
+	b.queue_free()
+	await t.tree.process_frame

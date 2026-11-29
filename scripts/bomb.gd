@@ -7,24 +7,23 @@ const HIT_RADIUS := 1.5      # horizontal distance that counts as driving into i
 const DROP_OFFSET := 2.5     # metres behind the owner where it is laid
 
 var _owner_car: RcCar
+var _model: Node3D
+var _age := 0.0
 
 
 func _init() -> void:
-	var mi := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.4
-	mesh.height = 0.8
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.1, 0.1, 0.1)
-	m.emission_enabled = true
-	m.emission = Color(0.8, 0.1, 0.0)
-	mesh.material = m
-	mi.mesh = mesh
-	add_child(mi)
+	_model = ToyModels.bomb()
+	add_child(_model)
 
 
 func lay(owner_car: RcCar) -> void:
 	_owner_car = owner_car
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	var spark := _model.get_node("Spark") as Node3D
+	spark.scale = Vector3.ONE * (1.0 + 0.4 * sin(_age * 35.0))
 
 
 func _physics_process(_delta: float) -> void:

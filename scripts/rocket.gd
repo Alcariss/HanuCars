@@ -13,21 +13,13 @@ var _target: RcCar
 var _direction := Vector3.FORWARD
 var _travelled := 0.0
 var _launched := false
+var _model: Node3D
+var _age := 0.0
 
 
 func _init() -> void:
-	var mi := MeshInstance3D.new()
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.12
-	mesh.height = 0.8
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.9, 0.2, 0.1)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.4, 0.0)
-	mesh.material = m
-	mi.mesh = mesh
-	mi.rotation.x = PI * 0.5   # capsule points along local z
-	add_child(mi)
+	_model = ToyModels.rocket()
+	add_child(_model)
 
 
 func launch(owner_car: RcCar) -> void:
@@ -53,6 +45,12 @@ func _nearest_car_ahead() -> RcCar:
 			best_d = offset.length()
 			best = c
 	return best
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	var flame := _model.get_node("Flame") as Node3D
+	flame.scale = Vector3(1.0 + 0.15 * sin(_age * 60.0), 1.0 + 0.15 * sin(_age * 60.0), 0.8 + 0.35 * sin(_age * 47.0 + 1.0))
 
 
 func _physics_process(delta: float) -> void:
