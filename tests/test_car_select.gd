@@ -1,0 +1,72 @@
+extends RefCounted
+
+var _p1 := ""
+var _p2 := ""
+
+
+func test_defaults_are_first_two_cars(t: T) -> void:
+	var cs := CarSelect.new()
+	t.eq(cs.selection_for(0), CarCatalog.IDS[0], "player 1 default")
+	t.eq(cs.selection_for(1), CarCatalog.IDS[1], "player 2 default")
+	cs.free()
+
+
+func test_same_car_allowed_for_both(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.move(1, -1)                      # player 2 goes back to the first car
+	t.eq(cs.selection_for(0), cs.selection_for(1), "both on the same car")
+	cs.free()
+
+
+func test_navigation_wraps_around(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.move(0, -1)
+	t.eq(cs.selection_for(0), CarCatalog.IDS[CarCatalog.IDS.size() - 1], "wraps backwards to the last car")
+	cs.move(0, 1)
+	t.eq(cs.selection_for(0), CarCatalog.IDS[0], "wraps forwards to the first car")
+	cs.free()
+
+
+func test_moves_are_independent_per_player(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.move(0, 1)
+	t.eq(cs.selection_for(0), CarCatalog.IDS[1], "player 1 moved")
+	t.eq(cs.selection_for(1), CarCatalog.IDS[1], "player 2 default unchanged")
+	cs.free()
+
+
+func test_confirm_emits_both_ids(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.auto_start = false
+	_p1 = ""
+	_p2 = ""
+	cs.confirmed.connect(func(a, b): _p1 = a; _p2 = b)
+	cs.move(0, 2)
+	cs.confirm()
+	t.eq(_p1, CarCatalog.IDS[2], "player 1 id")
+	t.eq(_p2, CarCatalog.IDS[1], "player 2 id")
+	cs.free()
+
+
+func test_confirm_sets_the_cars_main_will_use(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.auto_start = false
+	cs.move(1, 3)
+	cs.confirm()
+	t.eq(Main.selected_ids[0], CarCatalog.IDS[0], "main uses player 1 pick")
+	t.eq(Main.selected_ids[1], CarCatalog.IDS[4], "main uses player 2 pick")
+	cs.free()
+
+
+func test_car_select_scene_builds_and_shows_both_picks(t: T) -> void:
+	var cs: CarSelect = load("res://scenes/car_select.tscn").instantiate()
+	cs.auto_start = false
+	t.tree.root.add_child(cs)
+	await t.tree.process_frame
+	t.eq(cs.find_children("*", "Label", true, false).filter(func(l): return l.text == CarCatalog.IDS[0]).size(), 1, "player 1 name label")
+	t.eq(cs.find_children("*", "Label", true, false).filter(func(l): return l.text == CarCatalog.IDS[1]).size(), 1, "player 2 name label")
+	cs.move(0, 1)
+	await t.tree.process_frame
+	t.eq(cs.find_children("*", "Label", true, false).filter(func(l): return l.text == CarCatalog.IDS[1]).size(), 2, "both players on car index 1 after P1 moves")
+	cs.queue_free()
+	await t.tree.process_frame

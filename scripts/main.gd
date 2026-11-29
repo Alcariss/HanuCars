@@ -9,6 +9,7 @@ var cars: Array[RcCar] = []
 var race: RaceController
 var split_screen: SplitScreen
 var room: LivingRoomTrack
+var huds: Array[Hud] = []
 
 
 func _ready() -> void:
@@ -28,6 +29,11 @@ func _ready() -> void:
 	race.track = room.track
 	race.countdown_seconds = race_countdown
 	add_child(race)
+	for i in 2:
+		var hud := Hud.new()
+		split_screen.viewport_of(i).add_child(hud)
+		hud.bind(race, i)
+		huds.append(hud)
 	race.start(cars)
 
 

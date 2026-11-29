@@ -60,6 +60,14 @@ func start(cars: Array[RcCar]) -> void:
 	_active = true
 
 
+func race_time() -> float:
+	return _race_time
+
+
+func lap_of(player: int) -> int:
+	return _trackers[player].current_lap
+
+
 func _physics_process(delta: float) -> void:
 	if not _active:
 		return

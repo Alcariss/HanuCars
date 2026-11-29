@@ -47,6 +47,10 @@ func viewport_count() -> int:
 	return _containers.filter(func(c): return c != null).size()
 
 
+func viewport_of(index: int) -> SubViewport:
+	return _containers[index].get_child(0) as SubViewport
+
+
 func camera(index: int) -> ChaseCamera:
 	return _cameras[index]
 

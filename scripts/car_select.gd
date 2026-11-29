@@ -1,0 +1,103 @@
+class_name CarSelect
+extends Control
+## Two-player car selection. P1 and P2 steer-left/right choose, handbrake (P1) or Enter (P2) confirms.
+## Both players may pick the same car.
+
+signal confirmed(p1_id: String, p2_id: String)
+
+var auto_start := true            # switch to the race scene on confirm
+var _index := [0, 1]
+var _labels: Array[Label] = []
+var _previews: Array[Node3D] = []
+
+
+func selection_for(player: int) -> String:
+	return CarCatalog.IDS[_index[player]]
+
+
+func move(player: int, step: int) -> void:
+	var n := CarCatalog.IDS.size()
+	_index[player] = posmod(_index[player] + step, n)
+	_refresh_view(player)
+
+
+func confirm() -> void:
+	Main.selected_ids = [selection_for(0), selection_for(1)]
+	confirmed.emit(selection_for(0), selection_for(1))
+	if auto_start and is_inside_tree():
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+func _ready() -> void:
+	InputSetup.install()
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(row)
+	for p in 2:
+		var box := VBoxContainer.new()
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(box)
+		var title := Label.new()
+		title.text = "PLAYER %d" % (p + 1)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(title)
+		var container := SubViewportContainer.new()
+		container.stretch = true
+		container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		container.custom_minimum_size = Vector2(320, 320)
+		var vp := SubViewport.new()
+		vp.own_world_3d = true
+		vp.transparent_bg = false
+		container.add_child(vp)
+		var cam := Camera3D.new()
+		cam.position = Vector3(0, 1.4, 4.0)
+		vp.add_child(cam)
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = Vector3(-35, 30, 0)
+		vp.add_child(light)
+		var holder := Node3D.new()
+		vp.add_child(holder)
+		_previews.append(holder)
+		box.add_child(container)
+		var name_label := Label.new()
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_labels.append(name_label)
+		box.add_child(name_label)
+		_refresh_view(p)
+	var hint := Label.new()
+	hint.text = "P1: A / D to choose, Space to start    P2: ← / → to choose, Enter to start"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	add_child(hint)
+
+
+func _refresh_view(player: int) -> void:
+	if player >= _labels.size():
+		return
+	_labels[player].text = selection_for(player)
+	var holder := _previews[player]
+	for c in holder.get_children():
+		c.queue_free()
+	var model := CarCatalog.instantiate(selection_for(player))
+	if model != null:
+		model.scale = Vector3.ONE * 18.0
+		holder.add_child(model)
+
+
+func _process(delta: float) -> void:
+	for h in _previews:
+		h.rotate_y(delta * 0.8)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("p1_left"):
+		move(0, -1)
+	elif event.is_action_pressed("p1_right"):
+		move(0, 1)
+	elif event.is_action_pressed("p2_left"):
+		move(1, -1)
+	elif event.is_action_pressed("p2_right"):
+		move(1, 1)
+	elif event.is_action_pressed("p1_handbrake") or event.is_action_pressed("p2_reset"):
+		confirm()

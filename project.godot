@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="Duplo Racer"
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/car_select.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [physics]
