@@ -23,6 +23,22 @@ func selection_for(player: int) -> String:
 	return CarCatalog.IDS[_index[player]]
 
 
+## Puts player 1 on the car `id` (e.g. chosen on the web intro page). Unknown ids are ignored.
+func preselect(id: String) -> void:
+	var i := CarCatalog.IDS.find(id)
+	if i >= 0:
+		_index[0] = i
+		_refresh_view(0)
+
+
+## The `?car=` URL parameter of the web build ("" elsewhere).
+static func requested_car() -> String:
+	if not OS.has_feature("web"):
+		return ""
+	var v = JavaScriptBridge.eval("new URLSearchParams(window.location.search).get('car') || ''")
+	return str(v)
+
+
 func move(player: int, step: int) -> void:
 	var n := CarCatalog.IDS.size()
 	_index[player] = posmod(_index[player] + step, n)
@@ -76,6 +92,15 @@ func _ready() -> void:
 		var cam := Camera3D.new()
 		cam.position = Vector3(0, 1.4, 4.0)
 		vp.add_child(cam)
+		var env := Environment.new()               # without ambient light the side facing away from the lamp is pitch black
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.3, 0.3, 0.32)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.75, 0.78, 0.85)
+		env.ambient_light_energy = 0.8
+		var we := WorldEnvironment.new()
+		we.environment = env
+		vp.add_child(we)
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = Vector3(-35, 30, 0)
 		vp.add_child(light)
@@ -90,9 +115,11 @@ func _ready() -> void:
 		_refresh_view(p)
 	_hint = Label.new()
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 12)
+	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE, Control.PRESET_MODE_MINSIZE, 12)
 	add_child(_hint)
 	_refresh_mode()
+	preselect(requested_car())
 
 
 func _refresh_mode() -> void:

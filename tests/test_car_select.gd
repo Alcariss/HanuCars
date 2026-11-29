@@ -121,3 +121,13 @@ func test_menu_offers_one_or_two_players(t: T) -> void:
 	cs.toggle_player_count()
 	t.eq(cs.player_count, 2, "toggle switches 1 -> 2")
 	cs.free()
+
+
+func test_preselect_picks_player_one_car_by_id_and_ignores_unknown_ids(t: T) -> void:
+	var cs := CarSelect.new()
+	cs.preselect("car6")
+	t.eq(cs.selection_for(0), "car6", "player 1 starts on the car chosen on the intro page")
+	t.eq(cs.selection_for(1), CarCatalog.IDS[1], "player 2 untouched")
+	cs.preselect("nonsense")
+	t.eq(cs.selection_for(0), "car6", "an unknown id changes nothing")
+	cs.free()

@@ -1,34 +1,39 @@
-# Duplo Racer
+# HanuCars
 
-Domácí závodní hra inspirovaná Re-Volt s auty z Lega Duplo, která jsou namodelovaná z fotek
-(`~/projects/duplo-cars`). Dva hráči, rozdělená obrazovka, trať „obývák“, 3 kola.
+**Play it: https://alcariss.github.io/HanuCars/**
 
-## Spuštění
-```
-tools/install_godot.sh                       # jednou: stáhne Godot do ~/.local/opt/godot (bez sudo)
-~/.local/opt/godot/godot --path .            # hra (výběr aut → závod)
-tools/test.sh [filtr-souboru]                # testy bez displeje
-tools/sync_cars.sh                           # znovu zkopíruje modely z ~/projects/duplo-cars/out
-```
+A small Re-Volt-inspired racing game starring LEGO Duplo toy cars. Seven hand-modelled cars, one or two
+players on a split screen, computer opponents, weapons (turbo, shield, rocket, bomb), jumps, a shortcut and
+rolling balls. Explosions shoot bricks off the cars and they stay on the track as obstacles.
+Built with Godot 4 (GDScript); runs natively and in the browser (WebGL 2).
 
-## Ovládání
-| | Hráč 1 | Hráč 2 |
+> Unofficial fan project. Not affiliated with, endorsed by or sponsored by LEGO or Acclaim.
+
+## Controls
+| | Player 1 | Player 2 |
 |---|---|---|
-| plyn / brzda | W / S | ↑ / ↓ nebo pravý/levý spoušť na gamepadu |
-| zatáčení | A / D | ← / → nebo levá páčka |
-| ruční brzda | mezerník | pravý Ctrl nebo X |
-| vrátit auto | R | Enter nebo Y |
+| throttle / brake | W / S | ↑ / ↓ (gamepad: triggers) |
+| steer | A / D | ← / → (gamepad: left stick) |
+| handbrake (drift) | Space | Right Ctrl (gamepad: X) |
+| weapon | E | / (gamepad: A) |
+| reset onto the road | R | Enter (gamepad: Y) |
 
-Výběr aut: P1 A/D a mezerník, P2 ←/→ a Enter. Oba mohou vybrat stejné auto.
+Pick a weapon box (the icon shows what is inside) to get a weapon. Menu: W / S switches 1 or 2 players, A / D or ← / → choose the car, Space / Enter starts.
 
-## Co je ověřeno a co ne
-- Logika (jízdní model, kola, kontrolní body, závod, rozložení obrazovky, výběr aut) má automatické testy.
-- Autopilot v testu projede celé kolo na trati přes všechny kontrolní body.
-- **Neověřeno na reálném displeji:** vykreslení split screenu, vzhled HUD, pocit z jízdy a snímky za sekundu na Intel UHD 620.
-  Na stroji není virtuální displej, takže se to nepodařilo změřit. První spuštění by mělo ověřit hlavně:
-  zobrazení obou polovin obrazovky, ladění jízdy (`scripts/drive_model.gd`, `scripts/rc_car.gd`) a plynulost
-  s nejtěžším modelem car4 (≈29 000 trojúhelníků; obě poloviny obrazovky vykreslují celý svět).
-- Pokud je FPS pod 60: vypnout stíny (už jsou vypnuté), snížit rozlišení viewportů nebo zjednodušit model car4 (`GameConfig.GAME_SCALE` velikost nemění cenu vykreslení).
+## Run, test, build
+```
+tools/install_godot.sh              # once: downloads Godot 4.7 to ~/.local/opt/godot (no sudo)
+~/.local/opt/godot/godot --path .   # play natively
+tools/test.sh [file-filter]         # headless test suite
+tools/build_site.sh                 # web export + intro page into build/site (needs Godot web export templates)
+```
 
-## Známé nedokonalosti modelů
-car4 je hladké tělo s velkým počtem trojúhelníků; háky a drážky v kolech jsou zjednodušené; car7 a car8 nemají potisk obličeje.
+## Layout
+- `scripts/`, `scenes/`, `assets/cars/` — the game. Cars are procedurally modelled glTF files split into bricks.
+- `web/intro/` — the Three.js title screen (PLAY opens the game with the chosen car).
+- `tests/` — headless physics and rules tests (`tools/test.sh`).
+- `docs/`, `.scratch/` — design notes, plan and the spec/tickets of the "feel and fun" iteration.
+
+## Known imperfections
+The car4 model is a smooth, higher-polygon body; car7 and car8 have no face print; driving feel and frame rate
+are tuned by playtesting rather than measured.

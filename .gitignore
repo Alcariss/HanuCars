@@ -3,3 +3,4 @@
 *.import
 /tools/godot-download/
 .claude/
+build/
