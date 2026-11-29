@@ -56,3 +56,21 @@ func test_players_do_not_share_inputs(t: T) -> void:
 	Input.action_press("p1_throttle")
 	t.eq(InputSetup.axes(1)["throttle"], 0.0, "p2 unaffected by p1 keys")
 	_release_all()
+
+
+func _has_pad_binding(action: String) -> bool:
+	for e in InputMap.action_get_events(action):
+		if e is InputEventJoypadMotion or e is InputEventJoypadButton:
+			return true
+	return false
+
+
+func test_gamepad_drives_the_human_who_exists(t: T) -> void:
+	for a in InputSetup.ACTIONS:
+		InputSetup.install(1)
+		t.ok(_has_pad_binding("p1_" + a), "solo: the pad is bound to p1_%s" % a)
+		t.ok(not _has_pad_binding("p2_" + a), "solo: p2_%s stays keyboard only" % a)
+		InputSetup.install(2)
+		t.ok(_has_pad_binding("p2_" + a), "two players: the pad is bound to p2_%s" % a)
+		t.ok(not _has_pad_binding("p1_" + a), "two players: p1_%s stays keyboard only" % a)
+	InputSetup.install(1)

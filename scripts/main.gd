@@ -23,7 +23,7 @@ var results_table: ResultsTable
 
 
 func _ready() -> void:
-	InputSetup.install()
+	InputSetup.install(player_count)
 	get_viewport().disable_3d = true            # the window itself shows only the two sub-viewports
 	room = PlayroomTrack.new()
 	add_child(room)
