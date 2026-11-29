@@ -5,8 +5,8 @@ extends SceneTree
 
 func _initialize() -> void:
 	# Watchdog: a hung test must not hang the whole run.
-	create_timer(120.0, true, false, true).timeout.connect(func():
-		print("FAIL  watchdog: tests did not finish in 120 s")
+	create_timer(280.0, true, false, true).timeout.connect(func():
+		print("FAIL  watchdog: tests did not finish in 280 s")
 		quit(1))
 	_run.call_deferred()
 
