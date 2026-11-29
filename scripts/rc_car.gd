@@ -4,6 +4,7 @@ extends RigidBody3D
 ## yaws with `heading` and tilts to the ground normal. Steering: input_steer > 0 turns right.
 
 signal flipped
+signal weapon_changed(weapon: Weapon)    # null when the hand became empty
 
 const RADIUS := 0.4
 const WHEELBASE := 1.0
@@ -21,6 +22,10 @@ var heading := 0.0                 # yaw (rad) around +Y; forward = (sin h, 0, c
 var locked := false
 var grounded := false
 var ground_normal := Vector3.UP
+var held_weapon: Weapon = null     # at most one
+var _boost_left := 0.0
+var _boost_speed := 1.0
+var _boost_accel := 1.0
 
 var _visual: Node3D
 var _wheels := {}                  # node name -> {node, rest}
@@ -77,6 +82,32 @@ func set_input(throttle: float, steer: float, handbrake: bool) -> void:
 	input_throttle = clampf(throttle, -1.0, 1.0)
 	input_steer = clampf(steer, -1.0, 1.0)
 	input_handbrake = handbrake
+
+
+## Gives the car a weapon if its hand is empty. Returns whether it was taken.
+func give_weapon(w: Weapon) -> bool:
+	if held_weapon != null:
+		return false
+	held_weapon = w
+	weapon_changed.emit(w)
+	return true
+
+
+## Uses and drops the held weapon (no-op when empty).
+func use_weapon() -> void:
+	if held_weapon == null:
+		return
+	var w := held_weapon
+	held_weapon = null
+	weapon_changed.emit(null)
+	w.use(self)
+
+
+## Temporarily multiplies the speed cap and acceleration.
+func boost(seconds: float, speed_factor: float, accel_factor: float) -> void:
+	_boost_left = seconds
+	_boost_speed = speed_factor
+	_boost_accel = accel_factor
 
 
 func lock() -> void:
@@ -139,9 +170,15 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		fwd = (fwd - ground_normal * fwd.dot(ground_normal)).normalized()
 	var v := state.linear_velocity
 	var fwd_speed := v.dot(fwd)
+	var max_speed := DriveModel.MAX_SPEED
+	var accel_factor := 1.0
+	if _boost_left > 0.0:
+		_boost_left -= step
+		max_speed *= _boost_speed
+		accel_factor = _boost_accel
 	if grounded and not locked:
-		var f := DriveModel.engine_force(input_throttle, fwd_speed)
-		state.apply_central_force(fwd * f * mass)
+		var f := DriveModel.engine_force(input_throttle, fwd_speed, max_speed)
+		state.apply_central_force(fwd * f * accel_factor * mass)
 		var right := fwd.cross(ground_normal).normalized()
 		var lat := v.dot(right)
 		var grip := DriveModel.lateral_grip(fwd_speed, input_handbrake)
@@ -150,8 +187,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		heading -= tan(angle) * fwd_speed / WHEELBASE * step
 	# hard speed cap along the heading
 	var s := state.linear_velocity.dot(fwd)
-	if s > DriveModel.MAX_SPEED:
-		state.linear_velocity -= fwd * (s - DriveModel.MAX_SPEED)
+	if s > max_speed:
+		state.linear_velocity -= fwd * (s - max_speed)
 	# flip detection
 	if grounded and ground_normal.y <= FLIP_NORMAL_Y:
 		_bad_time += step

@@ -37,6 +37,7 @@ func _ready() -> void:
 		var hud := Hud.new()
 		split_screen.viewport_of(i).add_child(hud)
 		hud.bind(race, i)
+		hud.bind_weapon(cars[i])
 		huds.append(hud)
 	race.race_over.connect(func() -> void: _race_over = true)
 	race.start(cars)
@@ -46,6 +47,8 @@ func _physics_process(_delta: float) -> void:
 	for i in cars.size():
 		var a := InputSetup.axes(i)
 		cars[i].set_input(a["throttle"], a["steer"], a["handbrake"])
+		if Input.is_action_just_pressed("p%d_weapon" % (i + 1)):
+			cars[i].use_weapon()
 		if Input.is_action_just_pressed("p%d_reset" % (i + 1)):
 			cars[i].reset_to(Transform3D(Basis(Vector3.UP, cars[i].heading), cars[i].global_position + Vector3.UP))
 

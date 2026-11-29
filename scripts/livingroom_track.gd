@@ -20,6 +20,7 @@ static func waypoints() -> Array[Vector3]:
 func _ready() -> void:
 	track = TrackBuilder.build(waypoints(), ROAD_WIDTH)
 	add_child(track)
+	WeaponBox.spawn_all(track)
 	_add_floor()
 	_add_furniture()
 	_add_light()

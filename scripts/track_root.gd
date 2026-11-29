@@ -9,3 +9,4 @@ var width := 8.0
 var walls: Array = []      # [[a: Vector3, b: Vector3], ...] edge polylines (both sides)
 var segments: Array = []   # [[from: Vector3, to: Vector3], ...], closed loop
 var checkpoint_count := 0
+var weapon_spots: Array[Vector3] = []   # where weapon boxes go (on the road surface)

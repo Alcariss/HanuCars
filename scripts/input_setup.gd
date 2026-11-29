@@ -2,20 +2,20 @@ class_name InputSetup
 extends RefCounted
 ## Registers the per-player input actions and reads them. Player index is 0-based;
 ## index 0 uses actions p1_*, index 1 uses p2_*. Steer > 0 means right.
-## P1: WASD + Space (handbrake) + R (reset). P2: arrow keys + Right Ctrl + Enter always work,
-## and a gamepad (triggers, left stick, X, Y) works on top of them when connected.
+## P1: WASD + Space (handbrake) + R (reset) + E (weapon). P2: arrow keys + Right Ctrl + Enter + / (weapon) always work,
+## and a gamepad (triggers, left stick, X, Y, A=weapon) works on top of them when connected.
 
-const ACTIONS := ["throttle", "brake", "left", "right", "handbrake", "reset"]
+const ACTIONS := ["throttle", "brake", "left", "right", "handbrake", "reset", "weapon"]
 
 
 static func install() -> void:
 	_player(1, {
 		"throttle": KEY_W, "brake": KEY_S, "left": KEY_A, "right": KEY_D,
-		"handbrake": KEY_SPACE, "reset": KEY_R,
+		"handbrake": KEY_SPACE, "reset": KEY_R, "weapon": KEY_E,
 	}, false)
 	_player(2, {
 		"throttle": KEY_UP, "brake": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT,
-		"handbrake": KEY_CTRL, "reset": KEY_ENTER,
+		"handbrake": KEY_CTRL, "reset": KEY_ENTER, "weapon": KEY_SLASH,
 	}, true)
 
 
@@ -48,6 +48,7 @@ static func _player(n: int, keys: Dictionary, with_pad: bool) -> void:
 		_pad_axis("p2_right", JOY_AXIS_LEFT_X, 1.0)
 		_pad_button("p2_handbrake", JOY_BUTTON_X)
 		_pad_button("p2_reset", JOY_BUTTON_Y)
+		_pad_button("p2_weapon", JOY_BUTTON_A)
 
 
 static func _pad_axis(action: String, axis: JoyAxis, value: float) -> void:
