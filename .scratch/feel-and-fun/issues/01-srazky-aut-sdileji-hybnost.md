@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Test ve fyzikálním světě: auto narazí rychlostí asi 12 m/s do stojícího auta stejné hmotnosti; cíl dosáhne aspoň poloviny rychlosti útočníka před nárazem a útočník si ponechá aspoň čtvrtinu. Test nejdřív selže na dnešním kódu.
 - [ ] Test: těžší model odhodí lehčí víc než naopak (stejný náraz, různé hmotnosti).
