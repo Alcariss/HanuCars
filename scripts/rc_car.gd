@@ -12,6 +12,8 @@ const WHEEL_VISUAL_RADIUS := 0.0145 * GameConfig.GAME_SCALE
 const FLIP_NORMAL_Y := 0.35        # ground normal.y below this counts as "not on its wheels"
 const FLIP_TIME := 0.4             # seconds of that before `flipped` fires
 const LATERAL_RATE := 12.0
+const KNOCK_SPEED := 9.0           # m/s added by an explosion, away from it
+const KNOCK_LIFT := 3.0            # m/s added upwards
 const GROUND_MIN_NORMAL_Y := 0.1   # contacts steeper than this are walls, not ground
 
 var car_id := ""
@@ -101,6 +103,14 @@ func use_weapon() -> void:
 	held_weapon = null
 	weapon_changed.emit(null)
 	w.use(self)
+
+
+## The hit effect of explosive weapons (rocket, bomb): throws the car away from `origin`.
+func knock_back(origin: Vector3, speed_change: float = KNOCK_SPEED) -> void:
+	var away := global_position - origin
+	away.y = 0.0
+	away = away.normalized() if away.length() > 0.01 else -forward()
+	apply_central_impulse((away * speed_change + Vector3.UP * KNOCK_LIFT) * mass)
 
 
 ## Temporarily multiplies the speed cap and acceleration.

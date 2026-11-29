@@ -10,10 +10,10 @@ var _respawn_left := 0.0
 var _visual: MeshInstance3D
 
 
-## Picks the weapon a box hands out. Only turbo exists so far; later tickets add the others
+## Picks the weapon a box hands out. Later tickets add the others
 ## (and ticket 08 weights the choice by race position).
 static func roll_weapon() -> Weapon:
-	return TurboWeapon.new()
+	return TurboWeapon.new() if randf() < 0.5 else RocketWeapon.new()
 
 
 ## Adds one box per spot in the track data.
