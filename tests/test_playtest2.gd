@@ -145,3 +145,38 @@ func test_car_leans_into_a_turn(t: T) -> void:
 		roll = maxf(roll, absf(up.dot(car.forward().cross(Vector3.UP))))
 	t.ok(roll > 0.03, "body rolled while cornering at speed: %f" % roll)
 	await _cleanup(t, w)
+
+
+func test_blast_throws_a_car_well_into_the_air(t: T) -> void:
+	Engine.time_scale = 4.0
+	var w := _world(t, 1)
+	var car: RcCar = w["cars"][0]
+	await _frames(t, 40)
+	var floor_y := car.global_position.y
+	car.knock_back(car.global_position + Vector3(0, 0, -1))
+	var peak := 0.0
+	for i in 150:
+		await t.tree.physics_frame
+		peak = maxf(peak, car.global_position.y - floor_y)
+	t.ok(peak > 1.5, "blast launched the car %f m up" % peak)
+	await _cleanup(t, w)
+
+
+func test_reset_puts_the_car_on_the_road_facing_along_it(t: T) -> void:
+	var room := LivingRoomTrack.new()
+	t.tree.root.add_child(room)
+	var track := room.track
+	var seg: Array = track.segments[3]
+	var a: Vector3 = seg[0]
+	var b: Vector3 = seg[1]
+	var along := (b - a).normalized()
+	var side := along.cross(Vector3.UP)
+	var mid := a.lerp(b, 0.5)
+	var spot := TrackBuilder.nearest_road_transform(track, mid + side * 2.5 + Vector3.UP * 3.0)
+	var d := spot.origin - mid
+	d.y = 0.0
+	t.ok(d.length() < 0.5, "put back on the centre line, %f m off" % d.length())
+	t.ok(spot.basis.z.dot(along) > 0.99, "facing the way the road runs")
+	t.ok(spot.origin.y > mid.y, "dropped from slightly above the road")
+	room.queue_free()
+	await t.tree.process_frame

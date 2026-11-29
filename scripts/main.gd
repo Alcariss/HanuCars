@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 		if Input.is_action_just_pressed("p%d_weapon" % (i + 1)):
 			humans[i].use_weapon()
 		if Input.is_action_just_pressed("p%d_reset" % (i + 1)):
-			humans[i].reset_to(Transform3D(Basis(Vector3.UP, humans[i].heading), humans[i].global_position + Vector3.UP))
+			humans[i].reset_to(TrackBuilder.nearest_road_transform(race.track, humans[i].global_position))
 
 
 func _unhandled_input(event: InputEvent) -> void:

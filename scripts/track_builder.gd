@@ -233,6 +233,29 @@ static func nearest_checkpoint_transform(root: TrackRoot, index: int, near: Vect
 	return Transform3D(Basis.looking_at(-dir, Vector3.UP), (seg[0] as Vector3) + Vector3.UP * 1.0)
 
 
+## Where a manual reset puts a car: on the centre line of the road nearest to `near` (shortcut roads
+## included), facing the way that road runs, a little above the surface.
+static func nearest_road_transform(root: TrackRoot, near: Vector3) -> Transform3D:
+	var best := INF
+	var best_pt := near
+	var best_dir := Vector3.FORWARD
+	for seg in root.segments + root.branch_segments:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var ab := Vector3(b.x - a.x, 0.0, b.z - a.z)
+		var len2 := ab.length_squared()
+		if len2 < 0.0001:
+			continue
+		var k := clampf(Vector3(near.x - a.x, 0.0, near.z - a.z).dot(ab) / len2, 0.0, 1.0)
+		var pt := a.lerp(b, k)
+		var d := Vector2(near.x - pt.x, near.z - pt.z).length()
+		if d < best:
+			best = d
+			best_pt = pt
+			best_dir = ab.normalized()
+	return Transform3D(Basis.looking_at(-best_dir, Vector3.UP), best_pt + Vector3.UP * 1.0)
+
+
 ## {points, at}: the shortcut centre line and the index in it where checkpoint `index` sits; empty if none.
 static func _branch_checkpoint(root: TrackRoot, index: int) -> Dictionary:
 	for b in root.branches:
