@@ -191,7 +191,7 @@ func _on_flipped(i: int) -> void:
 
 func _on_checkpoint(index: int, body: Node3D) -> void:
 	var i := players.find(body)
-	if i < 0 or not _running or _finished[i]:
+	if i < 0 or not _active or not _running or _finished[i]:
 		return
 	var tracker := _trackers[i]
 	var laps_before := tracker.lap_times.size()
@@ -206,6 +206,28 @@ func _on_checkpoint(index: int, body: Node3D) -> void:
 		_finish_time[i] = _race_time
 		players[i].lock()
 		player_finished.emit(i, _finish_count, _race_time)
-		if _finish_count == players.size():
-			_active = false
-			race_over.emit()
+		if _race_is_decided():
+			_end_race()
+
+
+## Over once every human car has finished (the computer cars are not waited for); a race of
+## computer cars only is over when all of them have.
+func _race_is_decided() -> bool:
+	var waiting_for_human := false
+	var any_human := false
+	for i in players.size():
+		if not ai_players.has(i):
+			any_human = true
+			waiting_for_human = waiting_for_human or not _finished[i]
+	if any_human:
+		return not waiting_for_human
+	return _finish_count == players.size()
+
+
+## Freezes the field: the cars still racing are locked, so they brake to a stop, and are ranked by progress.
+func _end_race() -> void:
+	_active = false
+	for i in players.size():
+		if not _finished[i]:
+			players[i].lock()
+	race_over.emit()

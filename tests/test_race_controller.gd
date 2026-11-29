@@ -179,3 +179,49 @@ func test_a_finished_car_comes_to_a_stop_at_the_line(t: T) -> void:
 	var v := Vector2(cars[0].linear_velocity.x, cars[0].linear_velocity.z).length()
 	t.ok(v < 0.5, "finished car stopped within a second: %f m/s (was %f)" % [v, v_at_finish])
 	await _teardown(t, ctx)
+
+
+func test_solo_race_ends_when_the_human_finishes_and_ranks_the_rest_by_progress(t: T) -> void:
+	var ctx := _setup(t, 3)
+	var race: RaceController = ctx["race"]
+	var cars: Array[RcCar] = ctx["cars"]
+	race.ai_players = [1, 2]
+	race.start(cars)
+	await _wait(t, 0.6)
+	ctx["track"].checkpoint_passed.emit(1, cars[1])       # computer car 1 is ahead of car 2
+	_lap(ctx, cars[0])
+	t.ok(_over, "race_over once the only human has finished, computer cars still running")
+	var res := race.results()
+	t.eq(res.size(), 3, "everybody is in the table")
+	t.eq(res[0]["car"], 0, "the finisher leads")
+	t.eq(res[1]["car"], 1, "then the computer car that got further")
+	t.eq(res[2]["car"], 2, "then the other one")
+	await _teardown(t, ctx)
+
+
+func test_two_players_race_waits_for_both_humans_not_the_computer(t: T) -> void:
+	var ctx := _setup(t, 3)
+	var race: RaceController = ctx["race"]
+	var cars: Array[RcCar] = ctx["cars"]
+	race.ai_players = [2]
+	race.start(cars)
+	await _wait(t, 0.6)
+	_lap(ctx, cars[0])
+	t.ok(not _over, "not over while the second human is still driving")
+	_lap(ctx, cars[1])
+	t.ok(_over, "over when both humans are in")
+	await _teardown(t, ctx)
+
+
+func test_a_race_of_computer_cars_only_ends_when_all_have_finished(t: T) -> void:
+	var ctx := _setup(t, 2)
+	var race: RaceController = ctx["race"]
+	var cars: Array[RcCar] = ctx["cars"]
+	race.ai_players = [0, 1]
+	race.start(cars)
+	await _wait(t, 0.6)
+	_lap(ctx, cars[0])
+	t.ok(not _over, "not over after one of two computer cars")
+	_lap(ctx, cars[1])
+	t.ok(_over, "over when the last one finishes")
+	await _teardown(t, ctx)
