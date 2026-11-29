@@ -1,0 +1,4 @@
+.superpowers/
+.godot/
+*.import
+/tools/godot-download/
