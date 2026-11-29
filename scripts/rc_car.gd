@@ -83,6 +83,10 @@ func unlock() -> void:
 	locked = false
 
 
+func model_root() -> Node3D:
+	return _visual
+
+
 func forward() -> Vector3:
 	return Vector3(sin(heading), 0.0, cos(heading))
 
