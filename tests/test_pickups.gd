@@ -65,7 +65,7 @@ func test_driving_over_a_box_gives_a_weapon_and_the_box_respawns(t: T) -> void:
 		await t.tree.physics_frame
 		n += 1
 	t.ok(car.held_weapon != null, "car got a weapon from the box")
-	t.ok(car.held_weapon != null and car.held_weapon.id in ["turbo", "rocket", "shield"], "box hands out a known weapon")
+	t.ok(car.held_weapon != null and car.held_weapon.id in ["turbo", "rocket", "shield", "bomb"], "box hands out a known weapon")
 	t.ok(not box.is_active(), "picked box disappears")
 	var respawn_frames := 0
 	while not box.is_active() and respawn_frames < 600:

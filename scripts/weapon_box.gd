@@ -13,7 +13,7 @@ var _visual: MeshInstance3D
 ## Picks the weapon a box hands out: uniform over the pool. Later tickets add weapons here
 ## (and ticket 08 weights the choice by race position).
 static func roll_weapon() -> Weapon:
-	var pool: Array[Weapon] = [TurboWeapon.new(), RocketWeapon.new(), ShieldWeapon.new()]
+	var pool: Array[Weapon] = [TurboWeapon.new(), RocketWeapon.new(), ShieldWeapon.new(), BombWeapon.new()]
 	return pool.pick_random()
 
 
