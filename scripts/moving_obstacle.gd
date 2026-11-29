@@ -7,6 +7,7 @@ const RADIUS := 1.2
 const HIT_RADIUS := 1.6
 
 var knock_speed := 6.0
+var skin := ""                   # BallSkins kind painted on the ball
 
 var _origin := Vector3.ZERO
 var _axis := Vector3.RIGHT
@@ -23,6 +24,7 @@ func _init() -> void:
 	cs.shape = shape
 	add_child(cs)
 	_visual = MeshInstance3D.new()
+	_visual.name = "Visual"
 	var sm := SphereMesh.new()
 	sm.radius = RADIUS
 	sm.height = RADIUS * 2.0
@@ -32,6 +34,15 @@ func _init() -> void:
 	_visual.mesh = sm
 	add_child(_visual)
 	body_entered.connect(_on_body_entered)
+
+
+## Paints one of the BallSkins on the ball.
+func set_skin(kind: String) -> void:
+	skin = kind
+	var m := ((_visual.mesh as SphereMesh).material as StandardMaterial3D)
+	m.albedo_color = Color.WHITE
+	m.albedo_texture = BallSkins.texture(kind)
+	m.roughness = 0.35 if kind == "bowling" else 0.8
 
 
 ## The ball swings `amplitude` metres either side of `origin` along `axis`, one full cycle per `period` seconds.

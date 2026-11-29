@@ -56,6 +56,7 @@ func _add_ball(at: Vector3, axis: Vector3, amplitude: float, period: float, phas
 	var ball := MovingObstacle.new()
 	add_child(ball)
 	ball.setup(at, axis, amplitude, period, phase)
+	ball.set_skin(BallSkins.KINDS[obstacles.size() % BallSkins.KINDS.size()])
 	obstacles.append(ball)
 
 

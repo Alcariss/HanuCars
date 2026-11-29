@@ -45,6 +45,8 @@ var _visual: Node3D
 var _bricks: Array[MeshInstance3D] = []   # bricks that can still be shot off (the core stays)
 var _bubble: MeshInstance3D
 var _boost_fire: CPUParticles3D
+var _engine_sound: AudioStreamPlayer3D
+var _engine_pitch := 0.8
 var _lean := Vector2.ZERO          # smoothed (roll, pitch) of the body, radians
 var _prev_vel := Vector3.ZERO
 var _wheels := {}                  # node name -> {node, rest}
@@ -64,6 +66,14 @@ func _init() -> void:
 	_make_bubble()
 	_boost_fire = ToyModels.fire_trail()
 	add_child(_boost_fire)
+	_engine_sound = AudioStreamPlayer3D.new()
+	_engine_sound.name = "EngineSound"
+	_engine_sound.stream = ChipSound.stream("engine")
+	_engine_sound.volume_db = -16.0
+	_engine_sound.unit_size = 5.0
+	_engine_sound.max_distance = 45.0
+	_engine_sound.pitch_scale = _engine_pitch
+	add_child(_engine_sound)
 	var mat := PhysicsMaterial.new()
 	# Zero contact friction: the ground would otherwise eat every impulse (collisions, slides) within
 	# ~0.2 s. Traction comes from DriveModel.lateral_grip_rate instead.
@@ -344,7 +354,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			_flip_sent = false
 
 
+func _ready() -> void:
+	_engine_sound.play()
+
+
 func _process(delta: float) -> void:
+	var revs := clampf(absf(speed()) / DriveModel.MAX_SPEED, 0.0, 1.4) + 0.15 * absf(input_throttle)
+	_engine_pitch = lerpf(_engine_pitch, 0.8 + 1.6 * revs, clampf(delta * 8.0, 0.0, 1.0))
+	_engine_sound.pitch_scale = _engine_pitch
 	_boost_fire.emitting = _boost_left > 0.0
 	_boost_fire.position = -forward() * 0.7 + Vector3(0, -0.15, 0)
 	if _visual == null:

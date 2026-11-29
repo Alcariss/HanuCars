@@ -14,12 +14,20 @@ var _direction := Vector3.FORWARD
 var _travelled := 0.0
 var _launched := false
 var _model: Node3D
+var _whoosh: AudioStreamPlayer3D
 var _age := 0.0
 
 
 func _init() -> void:
 	_model = ToyModels.rocket()
 	add_child(_model)
+	_whoosh = AudioStreamPlayer3D.new()
+	_whoosh.name = "Whoosh"
+	_whoosh.stream = ChipSound.stream("rocket")
+	_whoosh.volume_db = -8.0
+	_whoosh.unit_size = 8.0
+	_whoosh.max_distance = 70.0
+	add_child(_whoosh)
 
 
 func launch(owner_car: RcCar) -> void:
@@ -27,6 +35,7 @@ func launch(owner_car: RcCar) -> void:
 	_direction = owner_car.forward()
 	_target = _nearest_car_ahead()
 	_launched = true
+	_whoosh.play()
 
 
 func _nearest_car_ahead() -> RcCar:

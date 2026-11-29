@@ -29,6 +29,7 @@ func add_player(index: int, car: RcCar) -> void:
 	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var vp := SubViewport.new()
 	vp.handle_input_locally = false
+	vp.audio_listener_enable_3d = true      # every player hears the world from their own camera
 	vp.size = Vector2i(640, 720)
 	container.add_child(vp)
 	var cam := ChaseCamera.new()
