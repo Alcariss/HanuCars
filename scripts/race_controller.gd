@@ -195,8 +195,10 @@ func _on_checkpoint(index: int, body: Node3D) -> void:
 		return
 	var tracker := _trackers[i]
 	var laps_before := tracker.lap_times.size()
+	var passed_before := tracker.checkpoints_passed()
 	tracker.pass_checkpoint(index, _race_time)
-	_last_cp[i] = index
+	if tracker.checkpoints_passed() > passed_before:      # only an in-order pass moves the recovery point and the AI's aim
+		_last_cp[i] = index
 	if tracker.lap_times.size() > laps_before:
 		lap_completed.emit(i, tracker.lap_times.back())
 	if tracker.finished:

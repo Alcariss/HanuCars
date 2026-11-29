@@ -225,3 +225,20 @@ func test_a_race_of_computer_cars_only_ends_when_all_have_finished(t: T) -> void
 	_lap(ctx, cars[1])
 	t.ok(_over, "over when the last one finishes")
 	await _teardown(t, ctx)
+
+
+func test_an_out_of_order_checkpoint_does_not_move_the_recovery_point(t: T) -> void:
+	var ctx := _setup(t, 1)
+	var race: RaceController = ctx["race"]
+	var cars: Array[RcCar] = ctx["cars"]
+	race.start(cars)
+	await _wait(t, 0.6)
+	ctx["track"].checkpoint_passed.emit(1, cars[0])
+	ctx["track"].checkpoint_passed.emit(2, cars[0])
+	ctx["track"].checkpoint_passed.emit(1, cars[0])       # knocked back across an earlier checkpoint: rejected by the tracker
+	cars[0].global_position = Vector3(300, 1.0, 300)
+	await _wait(t, 1.5)
+	t.ok(_recovered.any(func(r): return r[0] == 0 and r[1] == "offtrack"), "recovered: %s" % str(_recovered))
+	var cp2: Vector3 = TrackBuilder.nearest_checkpoint_transform(ctx["track"], 2).origin
+	t.ok(cars[0].global_position.distance_to(cp2) < 4.0, "back at checkpoint 2, the furthest one passed in order: %s" % str(cars[0].global_position))
+	await _teardown(t, ctx)
